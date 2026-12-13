@@ -112,6 +112,35 @@ Live MQTT uses `wss://broker.emqx.io:8084/mqtt` and the default topic prefix
 will see each other's data. See [`examples/topic-namespaces.md`](examples/topic-namespaces.md)
 for assigning a unique namespace to each installation.
 
+### Link health: broker ≠ device
+
+The sensor-health panel shows two independent rows, because a healthy browser
+socket says nothing about the ESP32:
+
+| Row | Values |
+|---|---|
+| **BROKER LINK** | `CONNECTED`, `RECONNECTING`, `DISCONNECTED`, `ERROR` |
+| **ESP32 TELEMETRY** | `RECEIVING LIVE DATA`, `WAITING FOR DEVICE`, `LIVE STALE`, `DEVICE DISCONNECTED` |
+| **LAST TELEMETRY** | wall-clock time, age, source (`WOKWI_ESP32` / `PHYSICAL_ESP32`) and payload size |
+| **SUBSCRIBED TOPIC** | the exact `…/telemetry` topic the broker acknowledged |
+
+If **BROKER LINK** is `CONNECTED` but **ESP32 TELEMETRY** stays
+`WAITING FOR DEVICE`, the Wokwi tab is the problem, not the dashboard:
+
+- Wokwi throttles a simulation whose tab is hidden. Keep the Wokwi tab visible
+  (tile the Wokwi and dashboard windows side by side, or use two monitors)
+  while presenting.
+- Run **one** simulation at a time. Every instance shares the same simulated
+  chip ID; the firmware appends a per-boot token to the MQTT client ID so two
+  windows cannot kick each other, but the hidden one still stops publishing.
+- If Wi-Fi never associates after a build, press **Restart** once. The serial
+  console reports `[WIFI] status=` and `[MQTT] diag` so the state is visible
+  instead of silent.
+
+The browser console prints a `[kf-mqtt]` trail: connect, subscribe request,
+subscribe acknowledgement, topic, payload bytes, JSON parse result and the
+accept/reject decision.
+
 ## 6. Technology stack
 
 | Layer | Technology |
