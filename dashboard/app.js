@@ -171,7 +171,7 @@
       el.linkHint.hidden = !showHint;
       if (showHint) {
         el.linkHint.textContent = age === null
-          ? 'Broker link is up but no ESP32 frame has arrived. Keep the Wokwi tab visible and running — Wokwi pauses a hidden simulation — and run only one simulation at a time.'
+          ? 'Broker link is up but no ESP32 frame has arrived. Keep the Wokwi tab visible (Wokwi pauses a hidden simulation), run only one simulation, and press Restart in Wokwi if its serial monitor shows "[WIFI] status=0".'
           : 'Broker link is up but the ESP32 stopped publishing. Wokwi pauses a hidden tab; bring the Wokwi tab to the front, or check its serial monitor for Wi-Fi/MQTT status.';
       }
     }

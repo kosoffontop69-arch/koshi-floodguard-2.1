@@ -2294,7 +2294,7 @@ void serviceMQTTNet(uint32_t now) {
     // sessions and neither can publish. The chip prefix still identifies the
     // physical board; only the suffix changes per boot.
     uint16_t chip = (uint16_t)(ESP.getEfuseMac() & 0xFFFFULL);
-    uint16_t bootToken = (uint16_t)(esp_random() & 0xFFFF);
+    static const uint16_t bootToken = (uint16_t)(esp_random() & 0xFFFF);
     char clientId[40];
     snprintf(clientId, sizeof(clientId), "koshi-fg21-%04X-%04X", chip, bootToken);
     copyText(mqttClientId, sizeof(mqttClientId), clientId);
