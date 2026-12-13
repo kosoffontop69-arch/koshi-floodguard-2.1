@@ -29,7 +29,7 @@ contain its own hash.
 | `firmware/secrets.h.example` | Physical deployment credential template (placeholders) | Yes for physical | 2.1.0 | `6688BECCB1AAEBE1D15BF663CF6483ABD705EB624C7D8D2390D787FBC256E120` |
 | `LICENSE_STATUS.md` | Licensing status and third-party notes | Optional | 2.1.0 | `CDE1D7A07F8224288BBB12EC2840C5B844BA2F9DF23115E7CFBC26DEF1A8BDBB` |
 | `QUICK_START.md` | Seven-step guide for a new user | Yes (recommended) | 2.1.0 | `583456BE0A5FF209B5ABBC9D45FE79E22E47EDDFB95D5CB66E3189427CFC39D9` |
-| `README.md` | Main distribution guide | Yes | 2.1.0 | `3DB67601B1D6F305B0E90F14E78468328E343FC3424B8B7F0AFE344D41EB8063` |
+| `README.md` | Main distribution guide | Yes | 2.1.0 | `269D863DE7E6C637B95B3084A895BBA3525EDEEFEA290285AE6F6DA0A65DA368` |
 | `screenshots/dashboard-desktop.png` | Evidence screenshot | Optional | 2.1.0 | `A42758310F0B244882CCA18C54DE583F4BE61C0272E534E4C457078DBD3FF932` |
 | `screenshots/dashboard-mobile.png` | Evidence screenshot | Optional | 2.1.0 | `77E82C8787187591272AA5DAC4371A4D6010D2C4D36E69C1FD57EA550295BC16` |
 | `screenshots/wokwi-critical.png` | Evidence screenshot | Optional | 2.1.0 | `15C7E3D1BD017D0AEB199F51DF64FE23DA4FC8DAA5D94F1602FD61ED3387EA66` |

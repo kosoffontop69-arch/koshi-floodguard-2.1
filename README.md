@@ -13,6 +13,21 @@ working locally when Wi-Fi is lost.
 > flood-warning or road-safety device. Never use it as the sole basis for a
 > real road closure or personal-safety decision.
 
+## Live links
+
+| Resource | URL |
+|---|---|
+| **Live dashboard** | https://koshi-floodguard.vercel.app |
+| **Source code** | https://github.com/kosoffontop69-arch/koshi-floodguard-2.1 |
+| **Wokwi simulation** | https://wokwi.com/projects/483296757987164161 |
+| **Downloads** | https://github.com/kosoffontop69-arch/koshi-floodguard-2.1/archive/refs/heads/main.zip |
+
+The Vercel site is the existing static dashboard. It starts in DEMO mode and
+switches to LIVE only when telemetry arrives from the Wokwi ESP32 over MQTT.
+A public deployment does not guarantee MQTT availability and does not make the
+telemetry private. The Wokwi project remains the separate interactive
+electronics simulation.
+
 ---
 
 ## 1. The problem
