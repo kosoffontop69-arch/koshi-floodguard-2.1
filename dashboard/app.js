@@ -75,6 +75,11 @@
     topicInput: $('topicInput'),
     connectBtn: $('connectBtn'),
     mqttStatus: $('mqttStatus'),
+    brokerState: $('brokerState'),
+    deviceState: $('deviceState'),
+    lastTelemetry: $('lastTelemetry'),
+    subscribedTopic: $('subscribedTopic'),
+    linkHint: $('linkHint'),
     ackBtn: $('ackBtn'),
     refreshBtn: $('refreshBtn'),
     clearEventsBtn: $('clearEventsBtn')
@@ -96,6 +101,81 @@
   let mqttClient = null;
   let mqttConnected = false;
   let mqttTopic = 'koshi/floodguard2/sim2026';
+
+  // Link health is deliberately split in two: a healthy browser-to-broker
+  // socket says nothing about whether the ESP32 is publishing.
+  let brokerLink = 'idle';        // idle | connecting | connected | reconnecting | closed | error
+  let subscribedTo = '';          // exact telemetry topic the broker accepted
+  let lastTelemetryAt = 0;
+  let lastTelemetrySource = '';
+  let lastTelemetryBytes = 0;
+  const MQTT_FRESH_MS = 20000;    // 2 s publish interval + Wokwi slowdown margin
+
+  function mqttLog(...args) {
+    // Diagnostic trail for the live link. Never includes credentials.
+    console.info('[kf-mqtt]', ...args);
+  }
+
+  function fmtAge(ms) {
+    if (!ms) return null;
+    const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (s < 60) return s + ' s ago';
+    if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    return Math.floor(s / 3600) + ' h ago';
+  }
+
+  function updateLinkHealth() {
+    if (!el.brokerState || !el.deviceState) return;
+    const brokerText = {
+      connecting: 'CONNECTING',
+      connected: 'CONNECTED',
+      reconnecting: 'RECONNECTING',
+      closed: 'DISCONNECTED',
+      error: 'ERROR',
+      idle: 'DISCONNECTED'
+    }[brokerLink] || 'DISCONNECTED';
+    el.brokerState.textContent = brokerText;
+    el.brokerState.className = 'lh-v ' + (brokerLink === 'connected' ? 'ok'
+      : (brokerLink === 'connecting' || brokerLink === 'reconnecting') ? 'warn' : 'bad');
+
+    const age = lastTelemetryAt ? Date.now() - lastTelemetryAt : null;
+    let device;
+    let tone;
+    if (age === null) {
+      device = 'WAITING FOR DEVICE';
+      tone = 'idle';
+    } else if (age < MQTT_FRESH_MS) {
+      device = 'RECEIVING LIVE DATA';
+      tone = 'ok';
+    } else if (brokerLink === 'connected') {
+      device = 'LIVE STALE';
+      tone = 'warn';
+    } else {
+      device = 'DEVICE DISCONNECTED';
+      tone = 'bad';
+    }
+    el.deviceState.textContent = device;
+    el.deviceState.className = 'lh-v ' + tone;
+
+    if (el.lastTelemetry) {
+      el.lastTelemetry.textContent = lastTelemetryAt
+        ? `${new Date(lastTelemetryAt).toLocaleTimeString()} · ${fmtAge(lastTelemetryAt)} · ${lastTelemetrySource || 'unknown source'} · ${lastTelemetryBytes} B`
+        : '—';
+    }
+    if (el.subscribedTopic) {
+      el.subscribedTopic.textContent = subscribedTo || `${mqttTopic}/telemetry`;
+    }
+    if (el.linkHint) {
+      const quiet = age === null || age >= MQTT_FRESH_MS;
+      const showHint = brokerLink === 'connected' && quiet && mode !== 'demo';
+      el.linkHint.hidden = !showHint;
+      if (showHint) {
+        el.linkHint.textContent = age === null
+          ? 'Broker link is up but no ESP32 frame has arrived. Keep the Wokwi tab visible and running — Wokwi pauses a hidden simulation — and run only one simulation at a time.'
+          : 'Broker link is up but the ESP32 stopped publishing. Wokwi pauses a hidden tab; bring the Wokwi tab to the front, or check its serial monitor for Wi-Fi/MQTT status.';
+      }
+    }
+  }
 
   const demo = {
     start: Date.now(),
@@ -768,6 +848,7 @@
 
     const history = sourceKind === 'demo' ? demo.history : liveHistory;
     drawChart(history);
+    updateLinkHealth();
   }
 
   function renderEvents(events) {
@@ -885,6 +966,7 @@
     }, 'live');
     el.linkMeta.textContent = `Waiting for ${mqttTopic}/telemetry on ${BROKERS[el.brokerSelect.value]?.label || 'MQTT'}…`;
     drawChart(liveHistory);
+    updateLinkHealth();
   }
 
   function renderDemo() {
@@ -906,7 +988,10 @@
     const first = !liveEverSeen;
     liveStatus = data;
     liveLastAt = Date.now();
+    lastTelemetryAt = liveLastAt;
+    lastTelemetrySource = data.source || '';
     liveEverSeen = true;
+    mqttLog('telemetry timestamp', data.timestamp || 'missing', 'age 0 s');
 
     const w = (data.fusedValid === false || data.waterLevel === null || data.waterLevel === undefined)
       ? null : clamp(num(data.waterLevel), 0, 100);
@@ -968,13 +1053,18 @@
       mqttClient = null;
     }
     mqttConnected = false;
+    brokerLink = 'connecting';
+    updateLinkHealth();
 
     if (typeof mqtt === 'undefined') {
+      brokerLink = 'error';
       setMqttStatus('mqtt.js did not load — check vendor/mqtt.min.js', 'error');
+      updateLinkHealth();
       return;
     }
 
     setMqttStatus(`connecting to ${broker.label}…`, '');
+    mqttLog('connecting', broker.url, 'topic', mqttTopic);
     try {
       mqttClient = mqtt.connect(broker.url, {
         clientId: 'koshi-dash-' + Math.random().toString(16).slice(2, 10),
@@ -984,34 +1074,75 @@
         keepalive: 30
       });
     } catch (err) {
+      brokerLink = 'error';
       setMqttStatus('MQTT error: ' + err.message, 'error');
+      updateLinkHealth();
       return;
     }
 
     mqttClient.on('connect', () => {
       mqttConnected = true;
+      brokerLink = 'connected';
       setMqttStatus(`connected · ${broker.label}`, 'connected');
-      mqttClient.subscribe([mqttTopic + '/telemetry', mqttTopic + '/events'], { qos: 0 }, (err) => {
-        if (err) setMqttStatus('subscribe error: ' + err.message, 'error');
+      mqttLog('browser connected to broker', broker.label, 'client', mqttClient.options.clientId);
+      const wanted = [mqttTopic + '/telemetry', mqttTopic + '/events'];
+      mqttLog('subscribe request', wanted);
+      mqttClient.subscribe(wanted, { qos: 0 }, (err, granted) => {
+        if (err) {
+          setMqttStatus('subscribe error: ' + err.message, 'error');
+          mqttLog('subscribe FAILED', err.message);
+        } else {
+          subscribedTo = mqttTopic + '/telemetry';
+          mqttLog('subscribe acknowledged', (granted || []).map((g) => `${g.topic} qos=${g.qos}`));
+          mqttStatus_subscribed();
+        }
+        updateLinkHealth();
       });
     });
     mqttClient.on('reconnect', () => {
       mqttConnected = false;
+      brokerLink = 'reconnecting';
       setMqttStatus('reconnecting…', '');
+      mqttLog('reconnecting');
+      updateLinkHealth();
     });
     mqttClient.on('close', () => {
       mqttConnected = false;
+      brokerLink = 'closed';
+      subscribedTo = '';
       setMqttStatus('link closed · retrying', '');
+      mqttLog('link closed');
+      updateLinkHealth();
     });
     mqttClient.on('error', (err) => {
+      brokerLink = 'error';
       setMqttStatus('MQTT error: ' + err.message, 'error');
+      mqttLog('error', err.message);
+      updateLinkHealth();
     });
     mqttClient.on('message', (topic, payload) => {
+      const text = payload.toString();
+      mqttLog('message', topic, text.length, 'B');
       let data;
-      try { data = JSON.parse(payload.toString()); } catch (err) { return; }
-      if (topic === mqttTopic + '/telemetry') onLiveTelemetry(data);
-      else if (topic === mqttTopic + '/events') onLiveEvent(data);
+      try { data = JSON.parse(text); } catch (err) {
+        mqttLog('JSON parse FAILED', topic, err.message);
+        return;
+      }
+      if (topic === mqttTopic + '/telemetry') {
+        mqttLog('telemetry accepted', data && data.source, data && data.waterLevel);
+        lastTelemetryBytes = text.length;
+        onLiveTelemetry(data);
+      } else if (topic === mqttTopic + '/events') {
+        mqttLog('event accepted', data && data.type);
+        onLiveEvent(data);
+      } else {
+        mqttLog('message ignored - unexpected topic', topic);
+      }
     });
+  }
+
+  function mqttStatus_subscribed() {
+    setMqttStatus(`connected · ${BROKERS[el.brokerSelect.value]?.label || 'MQTT'} · subscribed`, 'connected');
   }
 
   // -------------------------------------------------------------------------
@@ -1166,6 +1297,7 @@
     } else {
       renderWaiting();
     }
+    updateLinkHealth();
   }, 500);
 
   setTimeout(connectMqtt, 700);

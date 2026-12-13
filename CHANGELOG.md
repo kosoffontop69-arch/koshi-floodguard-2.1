@@ -5,6 +5,61 @@ this 2.1 release. It is linked from `README.md` and
 `V2_1_RELEASE_REPORT.md`. User instruction: "Create CHANGELOG.md List every
 significant version 2.1 change."
 
+## [2.1.1] — 2026-12-13
+
+Live-link reliability patch. No safety logic, thresholds, topics or broker
+changed.
+
+### Root cause (reproduced)
+
+1. **Wokwi throttles a hidden simulation.** With the Wokwi tab in the
+   background, the ESP32 publishes nothing (measured: 0 telemetry frames in
+   20 s; 7 frames in 15 s once the tab is foregrounded). The dashboard's
+   WSS socket to EMQX stays healthy, so the page showed "connected ·
+   broker.emqx.io" while waiting forever for telemetry.
+2. **The first simulation start after a build can leave the station IDLE.**
+   `WiFi.status()` stayed `0 (WL_IDLE_STATUS)` and `WiFi.begin()` never
+   associated; the same sketch connected in ~2 s after a manual Restart.
+   Nothing on the serial console said so.
+3. **Duplicate MQTT client IDs.** Every simulation instance derived the same
+   ID (`koshi-fg21-<chip>`), so two tabs of the project fight over one broker
+   session (verified with two clients on the same ID: each connection kicks
+   the other).
+
+### Firmware
+
+- MQTT client ID is now `koshi-fg21-<chip4>-<boot4>`; the per-boot token
+  prevents two simulator windows (or a reconnect that races the broker's
+  session expiry) from kicking each other. The chip prefix still identifies
+  the board.
+- Wi-Fi supervisor no longer re-calls `WiFi.begin()` while an association is
+  in progress (that aborts it). It only retries from an idle/failed state,
+  forces a station reset after three idle retries, and enables
+  `WiFi.setAutoReconnect(true)`.
+- Serial diagnostics added: `[WIFI] status=`, `[WIFI] begin attempt=`,
+  `[WIFI] station idle - full reset #`, `[WIFI] connected ip=`,
+  `[MQTT] publish topic=/interval=`, `[MQTT] publish FAILED topic=/len=/state=`
+  and a 30 s `[MQTT] diag` line with client, topic, payload length, ok/fail
+  counts, reconnect count and the age of the last successful publish. No
+  credentials are printed.
+- `metrics` now also reports `wifiAttempts`, `wifiResets`, `mqttReconnects`,
+  `pubOk` and `pubFail`.
+
+### Dashboard
+
+- Broker link and device telemetry are shown as separate, independent rows:
+  **BROKER LINK** (`CONNECTED`/`RECONNECTING`/`DISCONNECTED`/`ERROR`) and
+  **ESP32 TELEMETRY** (`RECEIVING LIVE DATA`/`WAITING FOR DEVICE`/
+  `LIVE STALE`/`DEVICE DISCONNECTED`), plus the last telemetry time, age,
+  source, payload size and the acknowledged subscription topic.
+- An actionable hint appears when the broker is connected but the device is
+  silent (Wokwi tab hidden, or the simulation needs a Restart).
+- `[kf-mqtt]` console trail: connect, subscribe request, subscribe
+  acknowledgement, incoming topic and byte count, JSON parse result and the
+  accept/reject decision.
+- The badge no longer implies a live device merely because the browser
+  connected to EMQX.
+
 ## [2.1.0] — 2026-12-13
 
 ### Safety

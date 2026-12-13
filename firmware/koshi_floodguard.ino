@@ -183,6 +183,7 @@ constexpr uint32_t WIFI_RETRY_MS = 10000;
 constexpr uint32_t SD_RETRY_MS = 30000;
 constexpr uint32_t MQTT_PUBLISH_MS = 2000;
 constexpr uint32_t MQTT_RETRY_MS = 15000;
+constexpr uint32_t MQTT_DIAG_MS = 30000;
 constexpr uint32_t SERVO_STEP_MS = 20;
 constexpr int SERVO_STEP_DEG = 5;
 constexpr uint32_t ALARM_MUTE_MS = 60000;
@@ -432,6 +433,22 @@ char timestampText[20] = "T+0s";
 char ipText[16] = "0.0.0.0";
 char sensorHealthText[16] = "OK";
 int wifiRssi = 0;
+
+// ---- Wi-Fi / MQTT link diagnostics ---------------------------------------
+// These exist so a stalled link is visible on the serial console instead of
+// silently showing "waiting for telemetry" on the dashboard. No credentials
+// are ever logged.
+uint32_t wifiConnectAttempts = 0;
+uint32_t wifiResetCount = 0;
+uint32_t wifiStateChanges = 0;
+int lastWifiStatusCode = -1;
+uint32_t mqttReconnectCount = 0;
+uint32_t mqttPublishOk = 0;
+uint32_t mqttPublishFail = 0;
+uint32_t lastMqttPublishOkMs = 0;
+uint16_t lastMqttPublishLen = 0;
+uint32_t lastMqttDiagMs = 0;
+char mqttClientId[40] = "";
 
 // ---- Test / demonstration fault injection (serial console only) ----
 bool injectWaterFault = false;
@@ -1944,6 +1961,7 @@ void createSyncObjects() {
 
 void initializeNetwork() {
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
   if (strlen(WIFI_SSID) > 0) {
     WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CHANNEL);  // never blocks setup
     Serial.print("[WIFI] asynchronous connect to ");
@@ -2093,11 +2111,57 @@ void serviceWiFiNet(uint32_t now) {
     else queueNetEvent("WIFI", "WARN", "Wi-Fi lost - local monitoring continues");
   }
 
-  if (!connected && strlen(WIFI_SSID) > 0 &&
-      reached(now, lastWifiRetryMs, WIFI_RETRY_MS)) {
+  if (connected) {
+    // Healthy link: reset the retry budget so a later outage gets a full
+    // set of attempts.
     lastWifiRetryMs = now;
-    WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CHANNEL);
+    if (changed) {
+      Serial.print("[WIFI] connected ip=");
+      Serial.print(ipText);
+      Serial.print(" rssi=");
+      Serial.println(wifiRssi);
+    }
+    return;
   }
+
+  // Report each status transition once. A station that never associates
+  // otherwise looks exactly like "no telemetry yet" from the outside.
+  int statusCode = (int)WiFi.status();
+  if (statusCode != lastWifiStatusCode) {
+    lastWifiStatusCode = statusCode;
+    wifiStateChanges++;
+    Serial.print("[WIFI] status=");
+    Serial.print(statusCode);
+    Serial.println(" (0=idle 1=no_ssid 3=connected 4=connect_failed 5=connection_lost 6=disconnected)");
+  }
+
+  if (strlen(WIFI_SSID) == 0) return;
+
+  // Only start a new association when the radio is idle or the previous
+  // attempt has definitively failed. Calling WiFi.begin() while an
+  // association is still in progress aborts it; Wokwi's gateway can take
+  // several seconds to associate, so an unguarded retry can livelock.
+  bool retryable = (statusCode == WL_NO_SSID_AVAIL || statusCode == WL_CONNECT_FAILED ||
+                    statusCode == WL_CONNECTION_LOST || statusCode == WL_DISCONNECTED ||
+                    statusCode == WL_IDLE_STATUS);
+  if (!retryable || !reached(now, lastWifiRetryMs, WIFI_RETRY_MS)) return;
+
+  lastWifiRetryMs = now;
+  wifiConnectAttempts++;
+
+  // A station that stays IDLE across several retries is wedged: reset the
+  // interface instead of calling begin() forever.
+  if (statusCode == WL_IDLE_STATUS && wifiConnectAttempts > 2) {
+    wifiResetCount++;
+    Serial.print("[WIFI] station idle - full reset #");
+    Serial.println(wifiResetCount);
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_STA);
+  }
+
+  Serial.print("[WIFI] begin attempt=");
+  Serial.println(wifiConnectAttempts);
+  WiFi.begin(WIFI_SSID, WIFI_PASS, WIFI_CHANNEL);
 }
 
 static const char* skipJsonWhitespace(const char* p) {
@@ -2168,7 +2232,20 @@ void publishMqttStatus() {
   if (!mqtt.connected()) return;
   char payload[2048];
   buildStatusJson(payload, sizeof(payload));
-  mqtt.publish(MQTT_TELEMETRY_TOPIC, payload);
+  const uint16_t len = (uint16_t)strlen(payload);
+  if (mqtt.publish(MQTT_TELEMETRY_TOPIC, payload)) {
+    mqttPublishOk++;
+    lastMqttPublishOkMs = millis();
+    lastMqttPublishLen = len;
+  } else {
+    mqttPublishFail++;
+    Serial.print("[MQTT] publish FAILED topic=");
+    Serial.print(MQTT_TELEMETRY_TOPIC);
+    Serial.print(" len=");
+    Serial.print(len);
+    Serial.print(" state=");
+    Serial.println((int)mqtt.state());
+  }
 }
 
 void publishMqttEvent(const EventRecord& ev) {
@@ -2208,11 +2285,19 @@ void serviceMQTTNet(uint32_t now) {
     if (wasConnected) queueNetEvent("MQTT", "WARN", "MQTT connection lost");
 
     if (lastMqttRetryMs != 0 && !reached(now, lastMqttRetryMs, MQTT_RETRY_MS)) return;
+    if (lastMqttRetryMs != 0) mqttReconnectCount++;
     lastMqttRetryMs = now;
 
-    char clientId[40];
+    // Board identity + a per-boot instance token. Two simulator windows (or
+    // a device that reconnects before the broker expires the old session)
+    // must never share a client ID: the broker then keeps kicking both
+    // sessions and neither can publish. The chip prefix still identifies the
+    // physical board; only the suffix changes per boot.
     uint16_t chip = (uint16_t)(ESP.getEfuseMac() & 0xFFFFULL);
-    snprintf(clientId, sizeof(clientId), "koshi-fg21-%04X", chip);
+    uint16_t bootToken = (uint16_t)(esp_random() & 0xFFFF);
+    char clientId[40];
+    snprintf(clientId, sizeof(clientId), "koshi-fg21-%04X-%04X", chip, bootToken);
+    copyText(mqttClientId, sizeof(mqttClientId), clientId);
     Serial.print("[MQTT] connecting as ");
     Serial.print(clientId);
     Serial.print(" ... ");
@@ -2236,9 +2321,16 @@ void serviceMQTTNet(uint32_t now) {
       mqttErrorReported = false;
       if (REMOTE_ACK_ENABLED) mqtt.subscribe(MQTT_CMD_TOPIC);
       Serial.println("connected");
+      Serial.print("[MQTT] publish topic=");
+      Serial.print(MQTT_TELEMETRY_TOPIC);
+      Serial.print(" interval=");
+      Serial.print(MQTT_PUBLISH_MS);
+      Serial.print("ms reconnects=");
+      Serial.println(mqttReconnectCount);
       queueNetEvent("MQTT", "INFO", "MQTT live telemetry connected");
       publishMqttStatus();
       lastMqttPublishMs = now;
+      lastMqttDiagMs = now;
     } else {
       netConnectFailures++;
       xSemaphoreTake(stateMutex, portMAX_DELAY);
@@ -2258,6 +2350,28 @@ void serviceMQTTNet(uint32_t now) {
   if (reached(now, lastMqttPublishMs, MQTT_PUBLISH_MS)) {
     lastMqttPublishMs = now;
     publishMqttStatus();
+  }
+
+  // Periodic link diagnostic: proves the publish path is alive even when the
+  // dashboard is not being watched. Prints no credentials.
+  if (reached(now, lastMqttDiagMs, MQTT_DIAG_MS)) {
+    lastMqttDiagMs = now;
+    uint32_t okAge = lastMqttPublishOkMs == 0 ? 0 : (now - lastMqttPublishOkMs);
+    Serial.print("[MQTT] diag client=");
+    Serial.print(mqttClientId);
+    Serial.print(" topic=");
+    Serial.print(MQTT_TELEMETRY_TOPIC);
+    Serial.print(" len=");
+    Serial.print(lastMqttPublishLen);
+    Serial.print(" ok=");
+    Serial.print(mqttPublishOk);
+    Serial.print(" fail=");
+    Serial.print(mqttPublishFail);
+    Serial.print(" reconnects=");
+    Serial.print(mqttReconnectCount);
+    Serial.print(" lastOkAge=");
+    Serial.print(okAge);
+    Serial.println("ms");
   }
 }
 
@@ -2675,13 +2789,17 @@ void printMetrics() {
   uint32_t avg = (loopSamples > 0) ? (loopSumUs / loopSamples) : 0;
   Serial.printf("[METRICS] loop samples=%lu max=%luus avg=%luus maxGap=%luus "
                 "lockMaxWait=%luus ultraMaxMeasure=%luus ultraMaxCycle=%lums "
-                "netConnects=%lu netFails=%lu netLastConnect=%lums netMaxConnect=%lums\n",
+                "netConnects=%lu netFails=%lu netLastConnect=%lums netMaxConnect=%lums "
+                "wifiAttempts=%lu wifiResets=%lu mqttReconnects=%lu pubOk=%lu pubFail=%lu\n",
                 (unsigned long)loopSamples, (unsigned long)loopMaxUs,
                 (unsigned long)avg, (unsigned long)loopGapMaxUs,
                 (unsigned long)lockMaxWaitUs, (unsigned long)ultraMaxMeasureUs,
                 (unsigned long)ultraMaxCycleMs,
                 (unsigned long)netConnectAttempts, (unsigned long)netConnectFailures,
-                (unsigned long)netLastConnectMs, (unsigned long)netMaxConnectMs);
+                (unsigned long)netLastConnectMs, (unsigned long)netMaxConnectMs,
+                (unsigned long)wifiConnectAttempts, (unsigned long)wifiResetCount,
+                (unsigned long)mqttReconnectCount,
+                (unsigned long)mqttPublishOk, (unsigned long)mqttPublishFail);
 }
 
 void handleSerialCommand(char* cmd) {

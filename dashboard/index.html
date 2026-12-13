@@ -115,6 +115,13 @@
     <article class="panel">
       <div class="panel-head"><div><div class="panel-label">COMPONENT STATUS</div><h2>Sensor health</h2></div></div>
       <div id="healthGrid" class="health-grid"></div>
+      <div class="link-health" aria-label="Live link health">
+        <div class="lh-row"><span class="lh-k">BROKER LINK</span><span id="brokerState" class="lh-v bad">DISCONNECTED</span></div>
+        <div class="lh-row"><span class="lh-k">ESP32 TELEMETRY</span><span id="deviceState" class="lh-v idle">WAITING FOR DEVICE</span></div>
+        <div class="lh-row"><span class="lh-k">LAST TELEMETRY</span><span id="lastTelemetry" class="lh-v plain">—</span></div>
+        <div class="lh-row"><span class="lh-k">SUBSCRIBED TOPIC</span><span id="subscribedTopic" class="lh-v plain topic">—</span></div>
+      </div>
+      <div id="linkHint" class="link-hint" hidden></div>
       <div id="linkMeta" class="link-meta">No live link yet.</div>
     </article>
   </section>
