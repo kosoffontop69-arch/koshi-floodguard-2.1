@@ -1,0 +1,568 @@
+{
+  "version": 1,
+  "author": "Koshi FloodGuard Team",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "left": 620,
+      "top": 220
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd1",
+      "left": 900,
+      "top": 30,
+      "attrs": {
+        "pins": "i2c"
+      }
+    },
+    {
+      "type": "wokwi-ds1307",
+      "id": "rtc1",
+      "left": 900,
+      "top": 190,
+      "attrs": {
+        "initTime": "now"
+      }
+    },
+    {
+      "type": "wokwi-microsd-card",
+      "id": "sd1",
+      "left": 1040,
+      "top": 190,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledG",
+      "left": 900,
+      "top": 320,
+      "attrs": {
+        "color": "green"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledY",
+      "left": 960,
+      "top": 320,
+      "attrs": {
+        "color": "yellow"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledR",
+      "left": 1020,
+      "top": 320,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rG",
+      "left": 894,
+      "top": 390,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rY",
+      "left": 954,
+      "top": 390,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rR",
+      "left": 1014,
+      "top": 390,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "left": 1140,
+      "top": 320,
+      "attrs": {
+        "volume": "0.5"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potWater",
+      "left": 60,
+      "top": 70,
+      "attrs": {
+        "value": "205"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potRain",
+      "left": 190,
+      "top": 70,
+      "attrs": {
+        "value": "102"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultra1",
+      "left": 40,
+      "top": 210,
+      "attrs": {
+        "distance": "80"
+      }
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr1",
+      "left": 240,
+      "top": 210,
+      "attrs": {
+        "lux": "500"
+      }
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht1",
+      "left": 200,
+      "top": 330,
+      "attrs": {
+        "temperature": "24",
+        "humidity": "45"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rEcho1",
+      "left": 40,
+      "top": 340,
+      "attrs": {
+        "value": "1000"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rEcho2",
+      "left": 40,
+      "top": 400,
+      "attrs": {
+        "value": "2000"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo1",
+      "left": 560,
+      "top": 570,
+      "attrs": {
+        "horn": "single"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "left": 800,
+      "top": 610,
+      "attrs": {
+        "color": "green",
+        "label": "ACK"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteTitle",
+      "left": 40,
+      "top": 0,
+      "attrs": {
+        "text": "KOSHI FLOODGUARD 2.1"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteWater",
+      "left": 50,
+      "top": 35,
+      "attrs": {
+        "text": "WATER LEVEL"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteRain",
+      "left": 185,
+      "top": 35,
+      "attrs": {
+        "text": "RAINFALL"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteUltra",
+      "left": 45,
+      "top": 160,
+      "attrs": {
+        "text": "ULTRASONIC"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteLight",
+      "left": 240,
+      "top": 160,
+      "attrs": {
+        "text": "AMBIENT LIGHT"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteDivider",
+      "left": 30,
+      "top": 315,
+      "attrs": {
+        "text": "ECHO DIVIDER"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteDht",
+      "left": 180,
+      "top": 300,
+      "attrs": {
+        "text": "TEMP / HUMIDITY"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteEsp",
+      "left": 600,
+      "top": 185,
+      "attrs": {
+        "text": "ESP32 CONTROLLER"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteLcd",
+      "left": 900,
+      "top": 0,
+      "attrs": {
+        "text": "LCD DISPLAY"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteLog",
+      "left": 1040,
+      "top": 270,
+      "attrs": {
+        "text": "RTC / SD LOGGER"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteWarn",
+      "left": 880,
+      "top": 285,
+      "attrs": {
+        "text": "WARNING INDICATORS"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteAlarm",
+      "left": 1120,
+      "top": 285,
+      "attrs": {
+        "text": "AUDIBLE ALARM"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteRoad",
+      "left": 550,
+      "top": 520,
+      "attrs": {
+        "text": "ROAD SAFETY BARRIER"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "noteAck",
+      "left": 780,
+      "top": 575,
+      "attrs": {
+        "text": "ACK / RESET"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      ""
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      ""
+    ],
+    [
+      "esp:3V3",
+      "lcd1:VCC",
+      "red"
+    ],
+    [
+      "esp:3V3",
+      "dht1:VCC",
+      "red"
+    ],
+    [
+      "esp:3V3",
+      "ldr1:VCC",
+      "red"
+    ],
+    [
+      "esp:3V3",
+      "potWater:VCC",
+      "red"
+    ],
+    [
+      "esp:3V3",
+      "potRain:VCC",
+      "red"
+    ],
+    [
+      "esp:3V3",
+      "sd1:VCC",
+      "red"
+    ],
+    [
+      "esp:5V",
+      "ultra1:VCC",
+      "orange"
+    ],
+    [
+      "esp:5V",
+      "rtc1:5V",
+      "orange"
+    ],
+    [
+      "esp:5V",
+      "servo1:V+",
+      "orange"
+    ],
+    [
+      "esp:GND.1",
+      "dht1:GND",
+      "black"
+    ],
+    [
+      "esp:GND.1",
+      "ldr1:GND",
+      "black"
+    ],
+    [
+      "esp:GND.1",
+      "potWater:GND",
+      "black"
+    ],
+    [
+      "esp:GND.1",
+      "potRain:GND",
+      "black"
+    ],
+    [
+      "esp:GND.1",
+      "ultra1:GND",
+      "black"
+    ],
+    [
+      "esp:GND.1",
+      "rEcho2:2",
+      "black"
+    ],
+    [
+      "esp:GND.2",
+      "lcd1:GND",
+      "black"
+    ],
+    [
+      "esp:GND.2",
+      "rtc1:GND",
+      "black"
+    ],
+    [
+      "esp:GND.2",
+      "sd1:GND",
+      "black"
+    ],
+    [
+      "esp:GND.2",
+      "rG:2",
+      "black"
+    ],
+    [
+      "esp:GND.2",
+      "rY:2",
+      "black"
+    ],
+    [
+      "esp:GND.2",
+      "rR:2",
+      "black"
+    ],
+    [
+      "esp:GND.3",
+      "servo1:GND",
+      "black"
+    ],
+    [
+      "esp:GND.3",
+      "bz1:1",
+      "black"
+    ],
+    [
+      "esp:GND.3",
+      "btn1:2.l",
+      "black"
+    ],
+    [
+      "esp:21",
+      "lcd1:SDA",
+      "blue"
+    ],
+    [
+      "lcd1:SDA",
+      "rtc1:SDA",
+      "blue"
+    ],
+    [
+      "esp:22",
+      "lcd1:SCL",
+      "green"
+    ],
+    [
+      "lcd1:SCL",
+      "rtc1:SCL",
+      "green"
+    ],
+    [
+      "esp:26",
+      "ultra1:TRIG",
+      "purple"
+    ],
+    [
+      "ultra1:ECHO",
+      "rEcho1:1",
+      "yellow"
+    ],
+    [
+      "rEcho1:2",
+      "esp:27",
+      "yellow"
+    ],
+    [
+      "rEcho1:2",
+      "rEcho2:1",
+      "yellow"
+    ],
+    [
+      "esp:34",
+      "potWater:SIG",
+      "orange"
+    ],
+    [
+      "esp:35",
+      "potRain:SIG",
+      "orange"
+    ],
+    [
+      "esp:32",
+      "ldr1:AO",
+      "yellow"
+    ],
+    [
+      "esp:15",
+      "dht1:SDA",
+      "green"
+    ],
+    [
+      "esp:13",
+      "servo1:PWM",
+      "purple"
+    ],
+    [
+      "esp:14",
+      "bz1:2",
+      "purple"
+    ],
+    [
+      "esp:16",
+      "ledG:A",
+      "green"
+    ],
+    [
+      "ledG:C",
+      "rG:1",
+      "black"
+    ],
+    [
+      "esp:17",
+      "ledY:A",
+      "yellow"
+    ],
+    [
+      "ledY:C",
+      "rY:1",
+      "black"
+    ],
+    [
+      "esp:25",
+      "ledR:A",
+      "red"
+    ],
+    [
+      "ledR:C",
+      "rR:1",
+      "black"
+    ],
+    [
+      "esp:33",
+      "btn1:1.l",
+      "blue"
+    ],
+    [
+      "esp:5",
+      "sd1:CS",
+      "yellow"
+    ],
+    [
+      "esp:18",
+      "sd1:SCK",
+      "green"
+    ],
+    [
+      "esp:19",
+      "sd1:DO",
+      "blue"
+    ],
+    [
+      "esp:23",
+      "sd1:DI",
+      "orange"
+    ]
+  ]
+}
+

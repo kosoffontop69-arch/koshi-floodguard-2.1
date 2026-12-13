@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Koshi FloodGuard 2.1 — Monitoring Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="30" height="30"><path d="M20 3C20 3 8 17 8 25a12 12 0 0 0 24 0C32 17 20 3 20 3Z" fill="currentColor"/><path d="M14 25a6 6 0 0 0 6 6" fill="none" stroke="#04202f" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <h1>KOSHI FLOODGUARD <span>2.1</span></h1>
+        <p>Smart Flood Monitoring &amp; Automatic Road Safety System</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge proto">DEMONSTRATION PROTOTYPE</span>
+      <span id="sourceBadge" class="badge source demo">DEMO MODE · SIMULATED</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <article class="panel gauge-panel">
+      <div class="panel-label">WATER LEVEL · SAFETY READING</div>
+      <div class="gauge-row">
+        <div class="tank" aria-label="Water level gauge">
+          <div id="gaugeFill" class="gauge-fill"></div>
+          <div class="tank-grid" aria-hidden="true"></div>
+          <div class="tank-scale" aria-hidden="true">
+            <span>100</span><span>75</span><span>50</span><span>25</span><span>0</span>
+          </div>
+        </div>
+        <div class="gauge-readout">
+          <div id="waterValue" class="water-value">--<small>%</small></div>
+          <div id="statePill" class="state-pill normal">NORMAL</div>
+          <div id="sensorLine" class="muted-line">Waiting for sensor data…</div>
+          <div id="recoveryLine" class="recovery-line"></div>
+          <div id="qualityFlags" class="flags"></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel road-panel">
+      <div class="panel-label">AUTOMATIC ROAD BARRIER</div>
+      <div class="barrier-scene">
+        <div class="road-mark"></div>
+        <div id="barrierArm" class="barrier-arm"><i></i><b></b></div>
+        <div id="barrierLabel" class="barrier-state open">OPEN</div>
+      </div>
+      <div class="barrier-meta">Servo angle <b id="barrierAngle">15°</b> · <span id="barrierReason">Normal operation</span></div>
+      <div class="ack-row">
+        <button id="ackBtn" class="btn primary" type="button">ACKNOWLEDGE ALARM</button>
+        <button id="refreshBtn" class="btn ghost" type="button">REFRESH</button>
+      </div>
+      <div id="alarmNote" class="muted-line">Audible alarm: ready</div>
+    </article>
+  </section>
+
+  <section class="metrics" id="metrics" aria-label="Live sensor metrics">
+    <article class="metric" id="mWater"><div class="k">FUSED WATER</div><div class="v">--</div><div class="s">pot + ultrasonic</div></article>
+    <article class="metric" id="mUltra"><div class="k">ULTRASONIC</div><div class="v">--</div><div class="s">HC-SR04</div></article>
+    <article class="metric" id="mRain"><div class="k">RAINFALL</div><div class="v">--</div><div class="s">context only</div></article>
+    <article class="metric" id="mTemp"><div class="k">TEMPERATURE</div><div class="v">--</div><div class="s">DHT22 / DHT11</div></article>
+    <article class="metric" id="mHum"><div class="k">HUMIDITY</div><div class="v">--</div><div class="s">DHT22 / DHT11</div></article>
+    <article class="metric" id="mLight"><div class="k">AMBIENT LIGHT</div><div class="v">--</div><div class="s">photoresistor</div></article>
+    <article class="metric" id="mWarn"><div class="k">WARNING STATE</div><div class="v">--</div><div class="s">water driven</div></article>
+    <article class="metric" id="mBarrier"><div class="k">BARRIER</div><div class="v">--</div><div class="s">servo</div></article>
+    <article class="metric" id="mWifi"><div class="k">WI-FI</div><div class="v">--</div><div class="s">Wokwi-GUEST</div></article>
+    <article class="metric" id="mSd"><div class="k">MICROSD / RTC</div><div class="v">--</div><div class="s">data logging</div></article>
+  </section>
+
+  <section class="panel trend-panel">
+    <div class="panel-head">
+      <div><div class="panel-label">ROLLING WINDOW · 2 MIN</div><h2>Water &amp; rainfall trend</h2></div>
+      <div class="legend">
+        <span><i class="dot water"></i>Fused water</span>
+        <span><i class="dot ultra"></i>Ultrasonic</span>
+        <span><i class="dot rain"></i>Rainfall</span>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <svg id="trendChart" viewBox="0 0 1000 260" preserveAspectRatio="none" role="img" aria-label="Rolling water and rainfall chart">
+        <line x1="45" y1="30" x2="985" y2="30" class="grid"/>
+        <line x1="45" y1="90" x2="985" y2="90" class="grid"/>
+        <line x1="45" y1="150" x2="985" y2="150" class="grid"/>
+        <line x1="45" y1="210" x2="985" y2="210" class="grid"/>
+        <text x="8" y="34" class="axis">100</text>
+        <text x="14" y="94" class="axis">75</text>
+        <text x="14" y="154" class="axis">50</text>
+        <text x="14" y="214" class="axis">25</text>
+        <text x="20" y="246" class="axis">0</text>
+        <path id="lineWater" class="line water" d=""></path>
+        <path id="lineUltra" class="line ultra" d=""></path>
+        <path id="lineRain" class="line rain" d=""></path>
+        <text x="45" y="252" class="axis">2 min ago</text>
+        <text x="940" y="252" class="axis">now</text>
+      </svg>
+    </div>
+  </section>
+
+  <section class="bottom-grid">
+    <article class="panel">
+      <div class="panel-head">
+        <div><div class="panel-label">CHRONOLOGICAL</div><h2>Event history</h2></div>
+        <button id="clearEventsBtn" class="link" type="button">Clear demo events</button>
+      </div>
+      <ul id="eventList" class="event-list"></ul>
+    </article>
+    <article class="panel">
+      <div class="panel-head"><div><div class="panel-label">COMPONENT STATUS</div><h2>Sensor health</h2></div></div>
+      <div id="healthGrid" class="health-grid"></div>
+      <div id="linkMeta" class="link-meta">No live link yet.</div>
+    </article>
+  </section>
+
+  <section class="panel demo-panel">
+    <div class="panel-head">
+      <div><div class="panel-label">COMPETITION CONTROL DESK</div><h2>Demonstration scenarios &amp; manual sensors</h2></div>
+      <div class="mode-toggle" role="group" aria-label="Data source">
+        <button id="modeDemo" class="seg active" type="button">DEMO</button>
+        <button id="modeLive" class="seg" type="button">LIVE MQTT</button>
+      </div>
+    </div>
+    <p class="disclaimer"><b>Honesty rule:</b> DEMO MODE runs a local digital twin and is always labelled simulated. LIVE mode shows telemetry received from the Wokwi ESP32 over MQTT. If no telemetry arrives, values are never presented as live.</p>
+
+    <div class="scenario-row" id="scenarioRow">
+      <button data-scenario="normal" type="button">Normal</button>
+      <button data-scenario="caution" type="button">Caution</button>
+      <button data-scenario="warning" type="button">Warning</button>
+      <button data-scenario="danger" type="button">Danger</button>
+      <button data-scenario="critical" type="button">Critical</button>
+      <button data-scenario="rapid" type="button">Rapid rise</button>
+      <button data-scenario="heavy" type="button">Heavy rain</button>
+      <button data-scenario="mismatch" type="button">Sensor mismatch</button>
+      <button data-scenario="ack" type="button">Acknowledge</button>
+      <button data-scenario="recovery" type="button">Recovery</button>
+      <button data-scenario="failure" type="button">Sensor failure</button>
+    </div>
+
+    <div class="sliders">
+      <label>Water pot <input id="waterSlider" type="range" min="0" max="100" step="1" value="20"><span id="waterSliderVal">20%</span></label>
+      <label>Ultrasonic distance <input id="ultraSlider" type="range" min="10" max="100" step="1" value="82"><span id="ultraSliderVal">82 cm</span></label>
+      <label>Rainfall <input id="rainSlider" type="range" min="0" max="100" step="1" value="10"><span id="rainSliderVal">10%</span></label>
+      <label>Temperature <input id="tempSlider" type="range" min="0" max="50" step="1" value="24"><span id="tempSliderVal">24 °C</span></label>
+      <label>Humidity <input id="humSlider" type="range" min="0" max="100" step="1" value="45"><span id="humSliderVal">45%</span></label>
+      <label>Ambient light <input id="luxSlider" type="range" min="0" max="1000" step="10" value="500"><span id="luxSliderVal">500 lux</span></label>
+    </div>
+
+    <div class="demo-tools">
+      <label class="check"><input id="linkSensors" type="checkbox" checked> Link ultrasonic to water level</label>
+      <span class="fault-label">Fault injection (demo):</span>
+      <label class="check"><input id="faultWater" type="checkbox"> Water</label>
+      <label class="check"><input id="faultUltra" type="checkbox"> Ultrasonic</label>
+      <label class="check"><input id="faultDht" type="checkbox"> DHT</label>
+      <span id="demoHint" class="demo-hint"></span>
+    </div>
+
+    <div class="settings">
+      <label>Broker <select id="brokerSelect"><option value="emqx">EMQX public (WSS 8084)</option><option value="hivemq">HiveMQ public (WSS 8884)</option></select></label>
+      <label class="topic-label">Topic prefix <input id="topicInput" type="text" spellcheck="false" value="koshi/floodguard2/sim2026"></label>
+      <button id="connectBtn" class="btn ghost" type="button">RECONNECT LIVE</button>
+      <span id="mqttStatus" class="mqtt-status">not connected</span>
+    </div>
+  </section>
+
+  <footer>
+    Koshi FloodGuard 2.1 · Competition prototype for the Mero Coding Class Robotics &amp; IoT Challenge · Nepal.
+    Demonstration only — not a certified flood warning system.
+  </footer>
+</div>
+<script src="vendor/mqtt.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+# ---- Secrets: never commit ----
+secrets.h
+firmware/secrets.h
+.env
+.env.*
+*.local
+arduino_secrets.h
+
+# Private keys / certificates containing private material
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# ---- OS and editor noise ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
+
+# ---- Build caches / tool output ----
+.pio/
+.pioenvs/
+.piolibdeps/
+build/
+dist/
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# ---- Logs and temporary files ----
+*.log
+*.tmp
+*.bak
+*.zip
+
+# ---- Python/venv (not required, but safe) ----
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# ---- Keep the bundled dashboard library and screenshots ----
+!dashboard/vendor/mqtt.min.js
+!screenshots/*.png
