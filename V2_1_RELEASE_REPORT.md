@@ -4,8 +4,8 @@
 **Version:** 2.1.0
 **Release date:** 2026-12-13
 **Wokwi project:** https://wokwi.com/projects/483296757987164161
-**Distribution root:** the folder containing this report
-**Baseline:** Koshi FloodGuard 2.0 (historical)
+**Local folder:** `C:\Users\KRISH\koshi-floodguard-2`
+**Baseline backup:** `C:\Users\KRISH\koshi-floodguard-2-backup-v2.0`
 
 This report supersedes no existing report; no release report existed for 2.0.
 It is linked from `README.md` and `CHANGELOG.md`. User instruction: "Create
@@ -192,4 +192,3 @@ fail-safe startup, continuous barrier interlocks, non-blocking ultrasonic
 path, network isolation, strict mute-only remote ACK, sensor health and
 invalid-data handling. The physical build is prepared and compile-checked but
 requires real-hardware validation before any deployment.
-
