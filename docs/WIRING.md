@@ -70,8 +70,8 @@ CAUTION / DANGER / FAULT patterns will not sound different.
 - Never connect an external 5 V supply to the Uno's 5V pin while USB is also
   connected; that back-feeds the regulator. Power the Uno from USB and the
   servo from its own supply, sharing only ground.
-- Every LED needs its own 220 Ω series resistor. Do not connect an LED
-  directly across 5 V and GND.
+- Every LED needs its own 220 Ω series resistor (3 status + 2 streetlights =
+  5+ resistors). Do not connect an LED directly across 5 V and GND.
 
 ## 4. Physical safety
 
@@ -82,6 +82,10 @@ CAUTION / DANGER / FAULT patterns will not sound different.
 - Disconnect power before moving wires or the water tray.
 - Check polarity twice before powering up.
 - The servo arm can pinch; keep fingers clear while it moves.
+- In the exhibition build the control panel is raised 20 mm on a riser with a
+  clear acrylic splash shield; the panel bottom sits 26.1 mm above the basin
+  rim (31.5 mm above the DANGER wave crest). Keep all connectors above Z 75
+  and never let water reach the Arduino, LCD, LED board or breadboard.
 - This is a demonstration model, not a certified road-safety device.
 
 ## 5. LDR behaviour
@@ -117,15 +121,39 @@ Open the Serial Monitor at **9600 baud** and watch the `Probe:` value.
 The two values must differ. The sketch has a `static_assert` that stops the
 build if they are equal, preventing a division by zero inside `map()`.
 
-### Ultrasonic
+### Ultrasonic (millimetre precision)
 
-| Constant | Meaning | How to measure |
-|---|---|---|
-| `EMPTY_CM` | Distance from the sensor to the container bottom (dry) | Ruler |
-| `FULL_CM` | Distance from the sensor at the full water level | Ruler |
+Measured from `3d-design/THE_HYDROALERT.blend` (nominal CAD — verify with a
+ruler on the physical build):
 
-`EMPTY_CM` must be greater than `FULL_CM`. The sketch also rejects readings
-below 2 cm or above `EMPTY_CM + 3` as invalid, which produces **FAULT**.
+| Quantity | Value |
+|---|---:|
+| HC-SR04 acoustic face (bottom of transducers) height | Z = 86.4 mm |
+| Dry riverbed height | Z = 21.2 mm |
+| Basin rim / full mark height | Z = 55.0 mm |
+| Model NORMAL / CAUTION / DANGER water heights | Z = 32.0 / 41.8 / 48.9 mm |
+| **`EMPTY_GAP_MM`** (acoustic face → dry bed, 0 %) | **65.2 mm** |
+| **`FULL_GAP_MM`** (acoustic face → basin rim, 100 %) | **31.4 mm** |
+| Normal gap (Z 32.0) | 54.4 mm (~32 %) |
+| Danger gap (Z 48.9) | 37.5 mm (~82 %) |
+
+Sound speed is handled as `0.1715 mm/µs` round trip:
+`gap_mm = echo_duration_us × 0.1715`, then
+`percent = (EMPTY_GAP_MM − gap_mm) × 100 / (EMPTY_GAP_MM − FULL_GAP_MM)`.
+The duration is never rounded to whole centimetres first.
+
+`EMPTY_GAP_MM` must be greater than `FULL_GAP_MM` (compile-time `static_assert`).
+Readings below `MIN_GAP_MM = 20 mm` or above `EMPTY_GAP_MM + 30 mm` (95.2 mm
+with the model values), or a missing echo, are invalid and produce **FAULT**.
+
+Calibration procedure: measure from the transducer face straight down to the
+dry riverbed and to your chosen full mark with a ruler; set `EMPTY_GAP_MM`
+and `FULL_GAP_MM`; watch Serial at 9600 baud and confirm the NORMAL, CAUTION
+and DANGER percentages at the physical water marks. Limitations: CAD-derived
+constants are not a tested calibration (±1–2 mm build tolerance), waves and
+meniscus add ±0.7 mm or more, and the firmware does not average multiple
+ultrasonic samples. Wokwi's integer-centimetre distance slider is coarse
+(5 cm ≈ 45 % NORMAL, 3 cm ≈ 100 % DANGER, > 9.5 cm FAULT).
 
 ### Warning levels
 

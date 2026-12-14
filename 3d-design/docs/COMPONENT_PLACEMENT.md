@@ -1,9 +1,10 @@
-# COMPONENT PLACEMENT AND WIRING MAP
+# COMPONENT PLACEMENT AND WIRING MAP (corrected)
 
-Coordinates are model millimetres, origin at the centre of the base footprint, Z = 0 at the
-table, −Y toward the viewer.
+Coordinates are model millimetres, origin at the centre of the base footprint,
+Z = 0 at the table, −Y toward the viewer. Source of truth:
+`THE_HYDROALERT.blend` and `sketch.ino`.
 
-## 1. Pin map (must match `sketch.ino`)
+## 1. Pin map (matches `sketch.ino` and `diagram.json`)
 
 | Component | Arduino Uno pin | Wire colour in the model |
 |---|---|---|
@@ -23,84 +24,92 @@ table, −Y toward the viewer.
 | 5 V | 5V | red |
 | GND | GND (common) | black |
 
-LCD I²C address: **0x27**. No other sensors exist in this build.
+LCD I²C address: **0x27**. No other sensors exist in this build (no ESP32,
+Wi-Fi, MQTT, rain sensor, DHT, RTC or microSD).
 
 ## 2. Power budget — read this before wiring
 
-The SG90 draws ~700 mA when it stalls against the arm. The Uno's 5 V pin is fed from USB and
-cannot supply that comfortably; the classic symptom is the LCD resetting the instant the
-barrier moves.
+The SG90 draws ~0.7 A when it stalls against the arm. The Uno's 5 V pin is
+fed from USB and cannot supply that comfortably; the classic symptom is the
+LCD resetting the instant the barrier moves.
 
-- Feed the servo from a **separate 5 V 1 A supply**, with a common ground to the Uno.
-- Or fit a **470 µF electrolytic** across 5 V/GND close to the servo connector.
-- Never power the servo from the 3.3 V pin.
+- Feed the servo from a **separate regulated 5 V ≥1 A supply**, with a common
+  ground to the Uno.
+- Fit a **470–1000 µF electrolytic** across the servo supply near the servo.
+- Never power the servo from the 3.3 V pin or GPIO.
+- Never connect an external 5 V supply to the Uno 5V pin while USB is plugged
+  in (back-feeding).
+- Every LED (3 status + 2 streetlights) has its own **220 Ω** series resistor.
 
 ## 3. Panel layout (front face, X across, Z up)
 
-```
- ┌──────────────────────────────────────────────────────────────┐
- │  ARDUINO UNO CONTROL PANEL                       (blue band)  │
- │                                                               │
- │  ┌──────────┐        ┌──────────┐      ┌─────────┐   (  )     │
- │  │  Arduino │        │   LCD    │      │  LEDs   │  buzzer    │
- │  │  Uno R3  │        │  16 × 2  │      │ G  Y  R │            │
- │  └──────────┘        └──────────┘      └─────────┘            │
- │      │                   │                  │         │       │
- │  ════╪═══════════════════╪══════════════════╪═════════╪═══    │ 4-wire bus @ Z 40
- │                                                               │
- │   [ Arduino Uno ]    [ LCD Display ]   [ Warning LEDs ]       │ legend row @ Z 16
- └──────────────────────────────────────────────────────────────┘
-```
+The panel is **raised 20 mm**: shelf at Z 75–81, board bottom Z 81.1, pivot
+Y = 176 / Z = 81, 6° backward tilt, top Z ≈ 270.5, sign 278–374.
 
-| Part | Centre X | Centre Z | Mounting |
-|---|---|---|---|
-| Arduino Uno R3 | −228 | 114 | 4 × M3, pattern 66.04 × 50.8 |
-| LCD1602 | −58 | 114 | 4 × M3 in bezel |
-| LED board | 95 | 114 | 4 × M3 |
-| Buzzer | 222 | 116 | 2 pins + glue |
-| Bus | — | 40 | 3 mm clips |
+| Part | Centre X | Local Z | World Z range | Mounting |
+|---|---:|---:|---|---|
+| Arduino Uno R3 | −228 | 114 | 169.5–222.6 | 4 × M3, standoffs panel → PCB |
+| LCD1602 + I²C | −58 | 114 | 177.8–213.6 | 4 × M3 standoffs |
+| LED board | 95 | 114 | 168.5–222.2 | 4 × M3 standoffs |
+| Buzzer | 222 | 116 | 182.1–213.1 | 2 pins + adhesive |
+| Label row | — | 16 | ≈ 90–106 | printed plates |
+| Wire bus | — | 40 | ≈ 101–111 | routed on panel |
+| Riser plinth | — | — | 55–75 | y 166–198 |
+| Splash shield | — | — | 68–106 | clear acrylic at y 164.2–165.4 |
+
+Printed labels on the model: **ARDUINO UNO, LCD DISPLAY 16x2, STATUS LEDS,
+BUZZER, GREEN - NORMAL, YELLOW - CAUTION, RED - DANGER / FAULT,
+ULTRASONIC SENSOR, WATER LEVEL SENSOR, LDR (Light Sensor), AUTOMATIC
+STREETLIGHTS, ROAD SAFETY BARRIER**, plus the sign **THE HYDROALERT —
+Smart Flood Monitoring & Road Safety System**.
 
 ## 4. Off-panel positions
 
-| Item | X | Y | Z | Faces |
-|---|---|---|---|---|
-| Servo shaft | −95 | 53 | 92 | vertical, arm sweeps 0°→90° |
-| Ultrasonic | −18 | 70 | ~98 | straight down at the water |
-| Water probe | 25 | −110 | 68 → 99 | vertical in the channel |
-| Streetlight L | −215 | −70 | 55 → 225 | arm reaches +Y over the road |
-| Streetlight R | 215 | −70 | 55 → 225 | arm reaches +Y over the road |
-| LDR | −215 | −75 | 148 | away from its own lamp (−Y) |
+| Item | X | Y | Z | Notes |
+|---|---:|---:|---:|---|
+| Servo shaft | −95 | 53 | 92 | one servo, arm sweeps 0° → 90° |
+| HC-SR04 acoustic face | −31 / −5 | 70 | **86.4** | faces straight down |
+| Water probe PCB | 25 | −110 | 76–107 | prongs 24–76 |
+| Streetlight L | −215 | −70 | 55–225 | lamp panel 228–230 |
+| Streetlight R | 215 | −70 | 55–225 | |
+| LDR | −215 | −75 | 148 | faces −Y, away from its lamp |
 
-## 5. Cable routing rules used in the model
+## 5. Cable routing rules
 
-1. **Nothing crosses the road on the surface.** The road spans the full 600 mm width, so a
-   cable that ran left-to-right would have to be buried or taped over the asphalt.
-2. Servo, ultrasonic and LDR leads are grouped into runs **along the rear bank** (Y > 40),
-   where they can be stapled or clipped out of the servo's sweep.
-3. The **water probe** lead enters a 10 mm groove cut in the foam under the road and emerges
-   at the grommet next to the probe foot. It never appears on the road surface.
-4. Panel drops meet a 4-wire bus at Z 40; the bus exits the panel's right edge and turns down
-   to the deck. This keeps every wire out of the label row.
-5. Leave service loops at the panel, the servo and both sensor feet — you will unplug them.
+1. Nothing crosses the road on the surface.
+2. Servo, ultrasonic and LDR leads run along the rear/left bank and rise onto
+   the raised shelf in front of/behind the riser; keep connectors above Z 75
+   and behind the splash shield.
+3. The water-probe lead enters a 10 mm groove in the foam under the road and
+   emerges at the grommet (x 74–92, y −120…−108).
+4. Panel drops meet the 4-wire bus at local Z 40; the bus turns down at the
+   right edge to the shelf.
+5. Leave service loops at the shelf, servo and both sensor feet.
+6. Route all electronics wiring above the waterline; the acrylic splash shield
+   at the panel front blocks splashes from the channel.
 
-## 6. Things that must stay clear
+## 6. Clearance zones (measured, corrected)
 
-| Zone | Why |
+| Zone | Requirement |
 |---|---|
-| Cone below HC-SR04 (−40…+4 X, 60…80 Y) | anything in it reads as water |
-| Arm sweep radius 95 around (−95, 53) at Z 92 | the arm swings through it |
-| 20 mm around the probe prongs | probes need free water, not a rock |
-| Panel bottom edge | electronics must stay 7.8 mm above max water |
-| LDR face | keep it out of the streetlight's cone, or dusk detection oscillates |
+| HC-SR04 cone below acoustic face Z 86.4 | keep clear of rails, labels, rocks, splash |
+| Arm sweep radius 95 around (−95, 53) at Z 89–95 | clear of road railings/trees/signage; 26.8 mm above road |
+| 20 mm around probe prongs at (25, −110) | free water, no rock |
+| Panel bottom Z 81.1 vs DANGER crest ≈ 49.6 / rim 55.0 | **31.5 / 26.1 mm** vertical plus splash shield |
+| Probe PCB Z 76 vs DANGER crest ≈ 49.6 / rim 55.0 | **26.4 / 21.0 mm**; only prongs immersed |
+| LDR face | out of streetlight cone, or dusk detection oscillates |
 
-## 7. State table (firmware behaviour, not simulation)
+## 7. State table (firmware behaviour)
 
-| State | Water % | Green | Yellow | Red | Barrier | LCD line 2 |
-|---|---|---|---|---|---|---|
-| NORMAL | < 50 | on | off | off | open | `NORMAL \| OPEN` |
-| CAUTION | 50–74 | off | on | off | open | `CAUTION \| OPEN` |
-| DANGER | ≥ 75 | off | off | on | **closed** | `DANGER \| CLOSED` |
-| FAULT | ultrasonic −1 | off | off | on | **closed** | `FAULT \| CLOSED` |
+| State | Water % | Green | Yellow | Red | Buzzer | Barrier | LCD line 2 |
+|---|---|---|---|---|---|---|---|
+| NORMAL | < 50 | ON | OFF | OFF | off | open after recovery | `NORMAL \| OPEN` |
+| CAUTION | 50–74 | OFF | ON | OFF | 1000 Hz beep / 2 s | stays open | `CAUTION \| OPEN` |
+| DANGER | ≥ 75 | OFF | OFF | ON | continuous 2000 Hz | **CLOSED** | `DANGER \| CLOSED` |
+| FAULT | ultrasonic < 0 | OFF | OFF | ON | 1500 Hz beep / 1 s | **CLOSED** | `FAULT \| CLOSED` |
 
-Re-opening requires **5 continuous seconds** at ≤ 65 % (`RECOVERY_MS`, `REOPEN_LEVEL`).
-The 3D model's four status renders follow this table exactly.
+The barrier starts CLOSED at boot and reopens only after **5 continuous
+seconds** at ≤ 65 % (`REOPEN_LEVEL`, `RECOVERY_MS`). The four status renders
+follow this table. Model water levels 32.0 / 41.8 / 48.9 mm correspond to
+32 % / 61 % / 82 % under the firmware calibration
+(`EMPTY_GAP_MM 65.2`, `FULL_GAP_MM 31.4`).

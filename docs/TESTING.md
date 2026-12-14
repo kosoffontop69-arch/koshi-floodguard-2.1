@@ -9,6 +9,31 @@ simulation was started and verified after the copy was saved.
 The Wokwi project pauses the simulation while a part-edit popup is open. Where
 that happened, the simulation was resumed before the observation was recorded.
 
+## Correction status (2026-12-14)
+
+**Tests 1–7 below are historical pre-correction runs** recorded against the
+earlier integer-centimetre sketch (`EMPTY_CM = 20`, `FULL_CM = 4`, ultrasonic
+distance 17 cm). They are kept as provenance but do **not** validate the
+corrected millimetre-precision calibration (`EMPTY_GAP_MM = 65.2`,
+`FULL_GAP_MM = 31.4`, default Wokwi distance 5 cm).
+
+After the correction:
+
+- `sketch.ino` compiled clean for `arduino:avr:uno` with `arduino-cli`:
+  **11,984 bytes flash (37 %), 624 bytes RAM (30 %)**, no sketch warnings.
+- The corrected `sketch.ino` and `diagram.json` (`distance: "5"`) were loaded
+  into the owned Wokwi project `483388908063301633`, compiled by Wokwi and
+  started successfully in the browser; the green NORMAL LED lit. The
+  corrected files were saved to the online project and verified by fetching
+  the project page (`EMPTY_GAP_MM` present, `EMPTY_CM` absent,
+  `"distance": "5"`).
+- A full post-save seven-demonstration rerun (CAUTION, DANGER, FAULT,
+  RECOVERY, STREETLIGHTS, RESTART) was **not completed**: the headless
+  automation browser throttled the simulation clock (0.1–0.3 s elapsed after
+  long waits). Treat those state checks as **pending re-verification** in
+  Wokwi/physical hardware. Thresholds were verified by code inspection and
+  Arduino compilation only.
+
 ## Test 1 — NORMAL
 
 **Setup:** water probe approximately 20 %, ultrasonic distance approximately
@@ -110,8 +135,8 @@ visible on hardware and in an owned Wokwi copy.
 
 | Check | Result |
 |---|---|
-| `sketch.ino` compiles for Arduino Uno | Verified with `arduino-cli 1.6.0` (`arduino:avr:uno`): 10,078 bytes flash (31 %), 612 bytes RAM (29 %) |
-| Wokwi simulation runs the Arduino Uno implementation | Verified — the simulation started and Serial output streamed |
+| `sketch.ino` compiles for Arduino Uno | Verified 2026-12-14 with `arduino-cli` (`arduino:avr:uno`): **11,984 bytes flash (37 %), 624 bytes RAM (30 %)**, no sketch warnings |
+| Wokwi simulation runs the Arduino Uno implementation | Pre-correction: full 7 tests PASS (below). Corrected build: compiled and started online, green NORMAL LED observed; full state sweep pending re-verification |
 | LCD text fits 16 columns | Verified by code inspection (`printLine` pads/truncates) |
 | Calibration spans protected against divide-by-zero | Verified (`static_assert` on both ranges) |
 | No ESP32 / Wi-Fi / MQTT references in firmware | Verified by source search |
@@ -120,11 +145,10 @@ visible on hardware and in an owned Wokwi copy.
 
 ## Environment limitations
 
-- The owned Wokwi copy **THE HYDROALERT** (`483388908063301633`) was created
-  from the public reference project. Its circuit, sketch and libraries are
-  unchanged. The local `sketch.ino` is the canonical copy and adds the two
-  calibration guards and the 600 ms startup hold; those changes are not in the
-  Wokwi copy because the copied source was intentionally left untouched.
+- The owned Wokwi copy **THE HYDROALERT** (`483388908063301633`) was updated
+  on 2026-12-14 with the corrected `sketch.ino` and `diagram.json`
+  (`distance: "5"`), and the save was verified server-side. The local
+  `sketch.ino` remains canonical.
 - Audible output was not captured as audio; the buzzer was verified through
   Wokwi's on-screen tone indicator.
 - The physical circuit has not been built or tested.

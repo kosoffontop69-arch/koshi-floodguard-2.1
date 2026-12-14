@@ -254,7 +254,7 @@
             <p>Arduino Uno, water probe, HC-SR04, LCD, LEDs, servo, buzzer, LDR and two streetlights — wired exactly like the physical build.</p>
             <ul class="check-list">
               <li>Drag <strong>WATER LEVEL</strong> to 20 %, 60 % and 80 %.</li>
-              <li>Move the <strong>HC-SR04 distance</strong> beyond 23 cm to trigger FAULT.</li>
+              <li>Set <strong>HC-SR04 distance</strong> to 5 cm (45 %, NORMAL), 3 cm (100 %, DANGER) or beyond 9.5 cm to trigger FAULT.</li>
               <li>Lower the LDR light to switch both streetlights on.</li>
               <li>Watch the LCD, Serial Monitor and servo arm.</li>
             </ul>
@@ -379,7 +379,7 @@
               <li>Install the Arduino IDE, then the <strong>LiquidCrystal I2C</strong> library. The <strong>Servo</strong> library is bundled.</li>
               <li>Open <code>sketch.ino</code>, select <strong>Arduino Uno</strong> and the correct port, then upload.</li>
               <li>Open the Serial Monitor at <strong>9600 baud</strong>.</li>
-              <li>Calibrate <code>WATER_DRY</code>, <code>WATER_FULL</code>, <code>EMPTY_CM</code> and <code>FULL_CM</code> for your own probe and container.</li>
+              <li>Calibrate <code>WATER_DRY</code>, <code>WATER_FULL</code>, <code>EMPTY_GAP_MM</code> and <code>FULL_GAP_MM</code>. Model-derived start: <strong>65.2 mm</strong> (acoustic face → dry bed) and <strong>31.4 mm</strong> (→ basin rim); verify with a ruler.</li>
               <li>Power the servo from its own regulated 5&nbsp;V supply and join the grounds.</li>
             </ol>
             <div class="callout">
@@ -402,7 +402,7 @@
         <div id="model-viewer" class="model-viewer" data-glb="assets/hydroalert-3d.glb">
           <button class="btn btn-primary model-load" type="button">Load the 3D model</button>
         </div>
-        <p class="model-hint">Drag to orbit · scroll to zoom · 10 MB, loads on request</p>
+        <p class="model-hint">Drag to orbit · scroll to zoom · 11 MB uncompressed GLB, loads on request</p>
 
         <div class="gallery">
           <figure class="shot">
@@ -425,9 +425,9 @@
 
         <div class="dim-grid">
           <div><span>Base</span><strong>600 × 400 mm</strong></div>
-          <div><span>Overall height</span><strong>354 mm</strong></div>
+          <div><span>Overall height</span><strong>374 mm</strong></div>
           <div><span>River channel</span><strong>140 × 330 mm</strong></div>
-          <div><span>Barrier clearance</span><strong>29 mm</strong></div>
+          <div><span>Barrier clearance</span><strong>26.8 mm</strong></div>
         </div>
 
         <div class="build-grid model-build">
@@ -436,16 +436,18 @@
             <ul class="check-list spaced">
               <li>12&nbsp;mm plywood base under a 40&nbsp;mm foam deck; the four deck fields form the river walls.</li>
               <li>A removable 2&nbsp;mm acrylic tray holds the water — the deck is never relied on as waterproof.</li>
-              <li>One SG90 swing barrier: <code>OPEN 0°</code>, <code>CLOSED 90°</code>, exactly as the firmware writes it.</li>
-              <li>Sensor and servo leads run along the rear bank and through a groove under the road, so nothing crosses the asphalt.</li>
+              <li>One SG90 swing barrier: <code>OPEN 0°</code>, <code>CLOSED 90°</code>, exactly as the firmware writes it; red/white arm.</li>
+              <li>Control panel raised 20 mm on a riser with a clear splash shield, so electronics sit 26.1 mm above the basin rim (31.5 mm above the DANGER wave crest).</li>
+              <li>Sensor and servo leads run along the rear bank and through a groove under the road, so nothing crosses the asphalt; the LDR lead follows the left bank.</li>
             </ul>
           </div>
           <div>
             <h3 class="subhead">What was verified</h3>
             <ul class="check-list spaced">
-              <li>All 10 STL files export watertight with zero non-manifold edges.</li>
-              <li>A raycast from the ultrasonic sensor reaches the water first — 52&nbsp;mm, nothing in the path.</li>
-              <li>The barrier arm clears the road by 29&nbsp;mm at every angle.</li>
+              <li>All 11 STL files export watertight with zero non-manifold edges and one shell each.</li>
+              <li>A raycast from the HC-SR04 acoustic face (Z 86.4 mm) reaches the water first — 54.4&nbsp;mm NORMAL, 37.5&nbsp;mm DANGER, nothing in the path.</li>
+              <li>The barrier arm clears the road by 26.8&nbsp;mm at every angle.</li>
+              <li>Firmware calibration is millimetre-based: <code>EMPTY_GAP_MM 65.2</code>, <code>FULL_GAP_MM 31.4</code>; physical calibration still required.</li>
               <li>Nothing has been physically printed or test-fitted yet; tolerances are nominal.</li>
             </ul>
             <div class="hero-actions">

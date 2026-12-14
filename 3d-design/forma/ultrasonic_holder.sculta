@@ -1,0 +1,17 @@
+# THE HYDROALERT - ultrasonic sensor mast + HC-SR04 cradle
+# Units: mm. Export: ultrasonic_holder.stl (single watertight shell)
+# Foot 30x30x4 with 4 x M3 (Ø3.4) holes on 22x22 pattern; mast Ø8 to Z 100;
+# 86 mm arm; HC-SR04 cradle slot 20.5 mm wide for the 45 x 20 mm PCB,
+# open at the +X end so the module slides in; top lips retain the PCB edges.
+units("mm")
+_base = box(30, 30, 4, at=(0, 0, 2))
+  | cut(cyl(1.7, 12, segs=24), at=[(-11,-11,2),(11,-11,2),(-11,11,2),(11,11,2)])
+_mast = cyl(4.0, 98, segs=32, at=(0, 0, 51))
+_arm = box(86, 8, 6, at=(45, 0, 97))
+_back = box(2, 26, 10, at=(87, 0, 97))
+_railL = box(49, 2.5, 10, at=(110.5, 11.5, 97))
+_railR = box(49, 2.5, 10, at=(110.5, -11.5, 97))
+_lipL = box(44, 4, 2, at=(111.5, 8.5, 101))
+_lipR = box(44, 4, 2, at=(111.5, -8.5, 101))
+ultrasonic_holder = [_base, _mast, _arm, _back, _railL, _railR, _lipL, _lipR]
+  | mat("petg_grey", color=(0.55, 0.58, 0.62), roughness=0.6)

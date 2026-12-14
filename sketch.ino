@@ -12,6 +12,15 @@
  *  and a servo road barrier. A photoresistor switches the streetlights on
  *  when it gets dark.
  *
+ *  ULTRASONIC CALIBRATION (measured from 3d-design/THE_HYDROALERT.blend):
+ *    HC-SR04 acoustic face  Z = 86.4 mm above the table
+ *    Dry riverbed (0 %)     Z = 21.2 mm  -> EMPTY_GAP_MM = 65.2 mm
+ *    Basin rim (100 %)      Z = 55.0 mm  -> FULL_GAP_MM  = 31.4 mm
+ *    Water levels in the model: NORMAL 32.0 mm (~32 %), CAUTION 41.8 mm
+ *    (~61 %), DANGER 48.9 mm (~82 %).  These are nominal CAD values: always
+ *    verify the gap with a ruler on the physical build and update the two
+ *    constants below (see docs/WIRING.md section 6).
+ *
  *  IMPORTANT: This is a school demonstration prototype. It is not a
  *  certified flood-warning or road-safety system.
  * ============================================================================
@@ -24,15 +33,22 @@
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 Servo barrier;
 
-// 1. Pin connections
+// 1. Pin connections (do not change - matches Wokwi, wiring docs and 3D model)
 const byte TRIG_PIN = 2, ECHO_PIN = 3;
 const byte GREEN_LED = 5, YELLOW_LED = 6, RED_LED = 7;
 const byte STREET_1 = 8, STREET_2 = 9;
 const byte SERVO_PIN = 10, BUZZER_PIN = 11;
 const byte WATER_PIN = A0, LDR_PIN = A1;
 
-// 2. Adjustable settings (calibrate for your physical model)
-const int EMPTY_CM = 20, FULL_CM = 4;
+// 2. Ultrasonic calibration in millimetres (keeps fractional precision)
+//    distance_mm = echo_duration_us * 0.1715  (speed of sound 343 m/s, round trip)
+constexpr float ULTRASONIC_MM_PER_US = 0.1715f;
+constexpr float EMPTY_GAP_MM = 65.2f;  // acoustic face -> dry riverbed  =   0 %
+constexpr float FULL_GAP_MM  = 31.4f;  // acoustic face -> basin rim    = 100 %
+constexpr float MIN_GAP_MM   = 20.0f;  // HC-SR04 minimum usable range (2 cm)
+constexpr float MAX_GAP_MM   = EMPTY_GAP_MM + 30.0f;  // beyond dry + 3 cm -> FAULT
+
+// 3. Adjustable settings (calibrate for your physical model)
 const int WATER_DRY = 0, WATER_FULL = 1023;
 const int CAUTION_LEVEL = 50, DANGER_LEVEL = 75;
 const int REOPEN_LEVEL = 65;
@@ -40,26 +56,32 @@ const int DARK_ON = 700, LIGHT_OFF = 550;
 const int OPEN_ANGLE = 0, CLOSED_ANGLE = 90;
 const unsigned long SAMPLE_MS = 250, RECOVERY_MS = 5000;
 
-// Calibration ranges must have a non-zero span, otherwise map() divides by zero.
-static_assert(EMPTY_CM != FULL_CM, "EMPTY_CM and FULL_CM must differ");
+// Calibration ranges must have a non-zero span, otherwise the scaling divides by zero.
+static_assert(EMPTY_GAP_MM > FULL_GAP_MM, "EMPTY_GAP_MM must be greater than FULL_GAP_MM");
+static_assert(FULL_GAP_MM >= MIN_GAP_MM, "FULL_GAP_MM is below the HC-SR04 minimum range");
 static_assert(WATER_DRY != WATER_FULL, "WATER_DRY and WATER_FULL must differ");
 
-// 3. System state
+// 4. System state
 enum Risk { NORMAL, CAUTION, DANGER, FAULT };
 Risk risk = FAULT;
 bool gateClosed = true, streetlightsOn = false, recovering = false;
 unsigned long lastSample = 0, safeSince = 0;
-int waterPercent = 0;
+float waterLevel = 0.0f;   // higher of the two valid readings, 0..100 %
+int waterPercent = 0;      // rounded value for the LCD and thresholds
 
-// Convert the water probe ADC reading into a percentage.
-int readWaterProbe() {
-  int total = 0;
+// Convert the water probe ADC reading into a percentage (fractional).
+float readWaterProbe() {
+  long total = 0;
   for (byte i = 0; i < 4; i++) total += analogRead(WATER_PIN);
-  return constrain(map(total / 4, WATER_DRY, WATER_FULL, 0, 100), 0, 100);
+
+  float raw = total / 4.0f;
+  float percent = (raw - WATER_DRY) * 100.0f / (WATER_FULL - WATER_DRY);
+  return constrain(percent, 0.0f, 100.0f);
 }
 
-// Measure the air gap above the water. Return -1 for an invalid reading.
-int readUltrasonic() {
+// Measure the air gap above the water and convert it to a percentage.
+// Returns -1.0f for an invalid / out-of-range echo (produces FAULT).
+float readUltrasonic() {
   digitalWrite(TRIG_PIN, LOW);
   delayMicroseconds(2);
   digitalWrite(TRIG_PIN, HIGH);
@@ -67,12 +89,15 @@ int readUltrasonic() {
   digitalWrite(TRIG_PIN, LOW);
 
   unsigned long duration = pulseIn(ECHO_PIN, HIGH, 25000UL);
-  if (duration == 0) return -1;
+  if (duration == 0) return -1.0f;
 
-  int distance = (duration + 29) / 58;  // rounded distance in cm
-  if (distance < 2 || distance > EMPTY_CM + 3) return -1;
+  // Millimetre-precision air gap - never rounded to whole centimetres first.
+  float gapMm = (float)duration * ULTRASONIC_MM_PER_US;
+  if (gapMm < MIN_GAP_MM || gapMm > MAX_GAP_MM) return -1.0f;
 
-  return constrain(map(distance, EMPTY_CM, FULL_CM, 0, 100), 0, 100);
+  float percent = (EMPTY_GAP_MM - gapMm) * 100.0f
+                  / (EMPTY_GAP_MM - FULL_GAP_MM);
+  return constrain(percent, 0.0f, 100.0f);
 }
 
 // Move the barrier only when its position changes.
@@ -83,12 +108,13 @@ void setBarrier(bool closed) {
   barrier.write(closed ? CLOSED_ANGLE : OPEN_ANGLE);
 }
 
-// 4. Flood warning and automatic barrier logic
-void updateFlood(int probe, int ultrasonic, unsigned long now) {
+// 5. Flood warning and automatic barrier logic
+void updateFlood(float probe, float ultrasonic, unsigned long now) {
   // Keep the higher valid reading so a high level is not averaged away.
-  waterPercent = max(probe, ultrasonic);
+  waterLevel = max(probe, ultrasonic);
+  waterPercent = (int)(waterLevel + 0.5f);
 
-  if (ultrasonic < 0) risk = FAULT;
+  if (ultrasonic < 0.0f) risk = FAULT;
   else if (waterPercent >= DANGER_LEVEL) risk = DANGER;
   else if (waterPercent >= CAUTION_LEVEL) risk = CAUTION;
   else risk = NORMAL;
@@ -114,7 +140,7 @@ void updateFlood(int probe, int ultrasonic, unsigned long now) {
   digitalWrite(RED_LED, risk == DANGER || risk == FAULT);
 }
 
-// 5. Automatic streetlights (two thresholds prevent flicker near dusk)
+// 6. Automatic streetlights (two thresholds prevent flicker near dusk)
 void updateStreetlights() {
   int light = analogRead(LDR_PIN);
 
@@ -125,7 +151,7 @@ void updateStreetlights() {
   digitalWrite(STREET_2, streetlightsOn);
 }
 
-// 6. Different audible warnings
+// 7. Different audible warnings
 void updateBuzzer(unsigned long now) {
   int frequency = 0;
 
@@ -152,7 +178,7 @@ void printLine(byte row, const char* text) {
   while (i++ < 16) lcd.print(' ');
 }
 
-// 7. LCD information
+// 8. LCD information
 void updateLCD() {
   const char* name =
     risk == NORMAL ? "NORMAL" :
@@ -174,7 +200,7 @@ void updateLCD() {
   printLine(1, line);
 }
 
-// 8. Initialization
+// 9. Initialization
 void setup() {
   Serial.begin(9600);
 
@@ -207,25 +233,28 @@ void setup() {
   lastSample = millis() - SAMPLE_MS;
 }
 
-// 9. Main loop
+// 10. Main loop
 void loop() {
   unsigned long now = millis();
 
   if (now - lastSample >= SAMPLE_MS) {
     lastSample = now;
 
-    int probe = readWaterProbe();
-    int ultrasonic = readUltrasonic();
+    float probe = readWaterProbe();
+    float ultrasonic = readUltrasonic();
 
     updateFlood(probe, ultrasonic, now);
     updateStreetlights();
     updateLCD();
 
     Serial.print(F("Probe: "));
-    Serial.print(probe);
+    Serial.print(probe, 1);
 
     Serial.print(F("% | Ultrasonic: "));
-    Serial.print(ultrasonic);
+    Serial.print(ultrasonic, 1);
+
+    Serial.print(F("% | Level: "));
+    Serial.print(waterPercent);
 
     Serial.print(F("% | Gate: "));
     Serial.println(gateClosed ? F("CLOSED") : F("OPEN"));

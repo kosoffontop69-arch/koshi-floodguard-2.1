@@ -3,14 +3,17 @@ import bpy, math, os
 exec(compile(open(r'C:\Users\KRISH\koshi-floodguard-2\3d-design\build\00_config.py').read(),
              '00_config.py', 'exec'))
 DECK = 55.0
-WATER_NORMAL = 44.0
-WB_Z0, WB_Z1 = 21.2, 43.2          # Water_Body original extents
+WATER_NORMAL = 32.0
+WB_Z0, WB_Z1 = 21.2, 31.2          # Water_Body original extents (after recalibration)
 
+# Water levels (mm above table) map linearly across the basin:
+#   0 % = dry riverbed Z 21.2  -> acoustic-face gap 65.2 mm
+#   100 % = basin rim Z 55.0   -> acoustic-face gap 31.4 mm
 STATES = {
-    'NORMAL':  dict(level=44.0, green=True,  yellow=False, red=False, closed=False, street=True),
-    'CAUTION': dict(level=49.0, green=False, yellow=True,  red=False, closed=False, street=True),
-    'DANGER':  dict(level=53.2, green=False, yellow=False, red=True,  closed=True,  street=True),
-    'FAULT':   dict(level=46.0, green=False, yellow=False, red=True,  closed=True,  street=True),
+    'NORMAL':  dict(level=32.0, green=True,  yellow=False, red=False, closed=False, street=True),
+    'CAUTION': dict(level=41.8, green=False, yellow=True,  red=False, closed=False, street=True),
+    'DANGER':  dict(level=48.9, green=False, yellow=False, red=True,  closed=True,  street=True),
+    'FAULT':   dict(level=36.0, green=False, yellow=False, red=True,  closed=True,  street=True),
 }
 
 def lcd_objects(state):
@@ -36,11 +39,11 @@ def set_leds(g, y, r):
     spec = {'NORMAL': ('Green', g), 'CAUTION': ('Yellow', y), 'DANGER': ('Red', r)}
     for role, (col, on) in spec.items():
         ob = bpy.data.objects.get(f'LED_{col}_Lens')
-        if not ob: continue
+        if not ob:
+            continue
         m = MAT[f'LED_{col}_On'] if on else MAT[f'LED_{col}_Off']
-        ob.data.materials.clear(); ob.data.materials.append(m)
-    # FAULT also lights red
-    if r is None: pass
+        ob.data.materials.clear()
+        ob.data.materials.append(m)
 
 def set_barrier(closed):
     piv = bpy.data.objects['Barrier_Pivot']
@@ -51,7 +54,8 @@ def set_streetlights(on):
     m = MAT['Lamp_White_On'] if on else MAT['Lamp_White_Off']
     for o in bpy.data.collections['STREETLIGHTS'].objects:
         if o.get('role') == 'street':
-            o.data.materials.clear(); o.data.materials.append(m)
+            o.data.materials.clear()
+            o.data.materials.append(m)
 
 def apply_state(state):
     s = STATES[state]
@@ -75,12 +79,14 @@ def build_animation(fps=24):
         ob.animation_data_clear()
 
     def key_water(f, level):
-        surf.location.z = mm(level - WATER_NORMAL); surf.keyframe_insert('location', frame=f)
+        surf.location.z = mm(level - WATER_NORMAL)
+        surf.keyframe_insert('location', frame=f)
         top = level - 0.8
         s = max(0.02, (top - WB_Z0) / (WB_Z1 - WB_Z0))
         body.scale.z = s
         body.location.z = mm(WB_Z0) * (1.0 - s)
-        body.keyframe_insert('scale', frame=f); body.keyframe_insert('location', frame=f)
+        body.keyframe_insert('scale', frame=f)
+        body.keyframe_insert('location', frame=f)
 
     def key_gate(f, closed):
         piv.rotation_euler.z = math.radians(90.0 if closed else 0.0)
@@ -88,14 +94,14 @@ def build_animation(fps=24):
 
     # 1-72 normal, 73-168 rise to danger, 169-228 closed hold,
     # 229-300 fall, 301-336 recovery delay, 337-360 reopen
-    key_water(1, 44.0);   key_gate(1, False)
-    key_water(72, 44.0)
-    key_water(110, 48.0); key_water(168, 53.2)
+    key_water(1, 32.0);   key_gate(1, False)
+    key_water(72, 32.0)
+    key_water(110, 39.5); key_water(168, 48.9)
     key_gate(170, False); key_gate(184, True)
-    key_water(228, 53.2)
-    key_water(270, 47.0); key_water(300, 43.5)
+    key_water(228, 48.9)
+    key_water(270, 40.5); key_water(300, 31.5)
     key_gate(336, True);  key_gate(352, False)
-    key_water(360, 44.0)
+    key_water(360, 32.0)
 
     # LCD state changes (constant interpolation)
     for f, st in ((1,'NORMAL'), (96,'CAUTION'), (168,'DANGER'), (300,'CAUTION'), (348,'NORMAL')):

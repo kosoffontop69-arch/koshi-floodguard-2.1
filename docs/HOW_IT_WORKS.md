@@ -5,28 +5,40 @@
 ### Water-level probe (A0)
 
 The probe produces an analog voltage that rises with water depth. The sketch
-averages four ADC samples, maps the result from the calibrated dry/full range
-to **0–100 %**, and constrains it to that range:
+averages four ADC samples, scales the result from the calibrated dry/full
+range to **0–100 %** as a float, and constrains it to that range:
 
 ```cpp
-int readWaterProbe() {
-  int total = 0;
+float readWaterProbe() {
+  long total = 0;
   for (byte i = 0; i < 4; i++) total += analogRead(WATER_PIN);
-  return constrain(map(total / 4, WATER_DRY, WATER_FULL, 0, 100), 0, 100);
+  float raw = total / 4.0f;
+  float percent = (raw - WATER_DRY) * 100.0f / (WATER_FULL - WATER_DRY);
+  return constrain(percent, 0.0f, 100.0f);
 }
 ```
 
 ### HC-SR04 ultrasonic sensor (D2 / D3)
 
 The sensor measures the **air gap** between the sensor and the water surface.
-The sketch sends a 10 µs trigger pulse, times the echo, converts the time to
-centimetres, and maps the distance to a level percentage.
+The sketch sends a 10 µs trigger pulse, times the echo, converts the echo to a
+**millimetre-precision gap** (`gap_mm = duration_us × 0.1715`, speed of sound
+343 m/s round trip), and maps the gap to a level percentage using the measured
+calibration endpoints:
 
-A reading is rejected (`-1`) when:
+```cpp
+constexpr float EMPTY_GAP_MM = 65.2f;  // acoustic face -> dry bed  =   0 %
+constexpr float FULL_GAP_MM  = 31.4f;  // acoustic face -> basin rim = 100 %
+float percent = (EMPTY_GAP_MM - gapMm) * 100.0f
+                / (EMPTY_GAP_MM - FULL_GAP_MM);
+```
+
+A reading is rejected (`-1.0f`) when:
 
 - no echo returns within 25 ms;
-- the distance is below 2 cm (sensor too close to an obstacle);
-- the distance is above `EMPTY_CM + 3` (container empty or sensor misaimed).
+- the gap is below `MIN_GAP_MM` = 20 mm (sensor too close to an obstacle);
+- the gap is above `EMPTY_GAP_MM + 30` = 95.2 mm (container empty or sensor
+  misaimed).
 
 An invalid ultrasonic reading is **never** treated as 0 %. It triggers
 **FAULT**, closes the barrier and sounds the fault alarm.
@@ -34,7 +46,8 @@ An invalid ultrasonic reading is **never** treated as 0 %. It triggers
 ### Combined level
 
 ```cpp
-waterPercent = max(probe, ultrasonic);
+waterLevel = max(probe, ultrasonic);
+waterPercent = (int)(waterLevel + 0.5f);  // rounded for LCD and thresholds
 ```
 
 The higher of the two valid readings is used, so a real high level from either
@@ -42,7 +55,7 @@ sensor is not averaged away. The sensors remain separate values in the Serial
 output:
 
 ```
-Probe: 62% | Ultrasonic: 64% | Gate: OPEN
+Probe: 62.0% | Ultrasonic: 64.0% | Level: 64% | Gate: OPEN
 ```
 
 ## 2. Warning classification
@@ -125,9 +138,9 @@ so old characters never remain on screen.
 
 | State | Line 1 | Line 2 |
 |---|---|---|
-| NORMAL | `Water:  18%` | `NORMAL \| OPEN` |
-| CAUTION | `Water:  62%` | `CAUTION \| OPEN` |
-| DANGER | `Water:  82%` | `DANGER \| CLOSED` |
+| NORMAL (model water 32 mm) | `Water:  32%` | `NORMAL \| OPEN` |
+| CAUTION (model water 41.8 mm) | `Water:  61%` | `CAUTION \| OPEN` |
+| DANGER (model water 48.9 mm) | `Water:  82%` | `DANGER \| CLOSED` |
 | FAULT | `Ultrasonic fault` | `FAULT \| CLOSED` |
 
 At startup, before the first sample, the display shows:

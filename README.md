@@ -55,8 +55,11 @@ database, RTC or SD card in this version.
    - **LiquidCrystal I2C**
    - **Servo** (bundled with the Arduino IDE)
 3. Open [`sketch.ino`](sketch.ino), select **Arduino Uno**, and upload.
-4. Calibrate `WATER_DRY`, `WATER_FULL`, `EMPTY_CM` and `FULL_CM` for your own
-   sensor and container. See [`docs/WIRING.md`](docs/WIRING.md#6-calibration).
+4. Calibrate `WATER_DRY`, `WATER_FULL`, `EMPTY_GAP_MM` and `FULL_GAP_MM` for
+   your own sensor and container. The model-derived starting values are
+   `EMPTY_GAP_MM = 65.2` (acoustic face 86.4 mm to dry bed 21.2 mm) and
+   `FULL_GAP_MM = 31.4` (to basin rim 55.0 mm); verify with a ruler on the
+   physical build. See [`docs/WIRING.md`](docs/WIRING.md#6-calibration).
 5. Power the servo from a separate regulated 5 V supply with a common ground
    if the Arduino's 5 V rail cannot supply its current.
 
@@ -152,20 +155,25 @@ the-hydroalert/
 │   ├── WIRING.md
 │   ├── COMPONENTS.md
 │   ├── HOW_IT_WORKS.md
-│   └── TESTING.md
+│   ├── TESTING.md
+│   ├── FINAL_ENGINEERING_AUDIT.md
+│   └── FINAL_CONSISTENCY_REPORT.md
 ├── 3d-design/              # physical construction model (see its own README)
 │   ├── THE_HYDROALERT.blend
-│   ├── exports/            # full GLB + 10 watertight STLs
-│   ├── renders/            # 12 presentation renders
-│   └── docs/               # dimensions, assembly, printing, BOM, placement
+│   ├── exports/            # full uncompressed GLB + 11 watertight STLs
+│   ├── renders/            # 12 presentation renders (1600×1100)
+│   ├── forma/              # Sculta parametric sources for the sensor holders
+│   └── docs/               # dimensions, assembly, printing, BOM, placement, checklist
 └── screenshots/            # the same images, for repository browsing
 ```
 
-The Wokwi project is the owned copy **THE HYDROALERT**. It contains the same
-Arduino Uno implementation. The local `sketch.ino` is canonical and adds two
-compile-time calibration guards plus a 600 ms startup-message hold; those two
-changes are not present in the Wokwi copy. The website is a static showcase
-with no backend, database or paid service.
+The Wokwi project is the owned copy **THE HYDROALERT**. The local `sketch.ino`
+is canonical (millimetre-precision ultrasonic calibration, compile-time guards
+and a 600 ms startup-message hold). **Synchronization caveat:** the last save
+of the online Wokwi project still holds the pre-correction sketch because no
+Wokwi account session is signed in on the build machine; the corrected sketch
+and `diagram.json` (`distance: "5"`) were compiled in an unsaved editor session.
+The website is a static showcase with no backend, database or paid service.
 
 ## 8. Testing
 
