@@ -1,4 +1,4 @@
-# Licence Status — Koshi FloodGuard 2.1
+# Licence Status — THE HYDROALERT 1.0
 
 ## Project licence
 
@@ -19,7 +19,7 @@ MIT, Apache, GPL or other licence is a decision for the project owner.
 Unless the project owner grants broader permission in writing:
 
 - Read, inspect and learn from the source.
-- Run the Wokwi simulation and the local dashboard.
+- Run the Wokwi simulation.
 - Build and test a physical prototype for personal, team or competition use.
 - Make local modifications for your own team, keeping this notice.
 - Share a link to the unmodified repository with other students or teachers
@@ -34,18 +34,14 @@ Unless the project owner grants broader permission in writing:
 
 ## Third-party components
 
-This project uses third-party libraries and assets that remain under their own
+This project uses third-party libraries and tools that remain under their own
 licences and copyrights. They are not covered by the project owner's terms.
 
 | Component | Where | Notes |
 |---|---|---|
-| LiquidCrystal I2C | Wokwi Library Manager / Arduino | Third-party Arduino library |
-| DHT sensor library for ESPx | Wokwi Library Manager / Arduino | Third-party Arduino library |
-| RTClib | Wokwi Library Manager / Arduino | Adafruit/third-party library |
-| ESP32Servo | Wokwi Library Manager / Arduino | Third-party Arduino library |
-| PubSubClient | Wokwi Library Manager / Arduino | Third-party Arduino library |
-| mqtt.js (`dashboard/vendor/mqtt.min.js`) | Bundled for offline dashboard use | Third-party JavaScript library |
-| Arduino-ESP32 core | Arduino board package | Espressif / Arduino |
+| LiquidCrystal I2C | Wokwi Library Manager / Arduino IDE | Third-party Arduino library |
+| Servo | Wokwi Library Manager / Arduino IDE | Third-party Arduino library |
+| Arduino AVR core | Arduino IDE board package | Arduino |
 | Wokwi simulator | Web service | Subject to Wokwi's terms |
 
 Check the upstream repositories for the exact licence text of each dependency
@@ -54,9 +50,9 @@ lack of a licence changes a third-party licence.
 
 ## Secrets and personal data
 
-The repository excludes `secrets.h`, `.env` files, keys, certificates and
-personal data. `firmware/koshi_floodguard/secrets.h.example` contains
-placeholders only. Never commit real credentials.
+The project does not use Wi-Fi credentials, tokens, keys or certificates, and
+the repository contains no personal data. Do not add credentials to the
+repository, screenshots or issues.
 
 ## Contact
 

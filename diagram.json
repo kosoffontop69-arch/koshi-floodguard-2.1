@@ -1,0 +1,442 @@
+{
+  "version": 1,
+  "author": "HydroAlert Team",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-arduino-uno",
+      "id": "uno",
+      "top": 200,
+      "left": 340,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "water",
+      "top": 35,
+      "left": 25,
+      "attrs": {
+        "value": "205"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultra",
+      "top": 170,
+      "left": 0,
+      "attrs": {
+        "distance": "17"
+      }
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr",
+      "top": 365,
+      "left": 15,
+      "attrs": {
+        "lux": "500"
+      }
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd",
+      "top": 0,
+      "left": 650,
+      "attrs": {
+        "pins": "i2c"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "green",
+      "top": 200,
+      "left": 720,
+      "attrs": {
+        "color": "green",
+        "label": "NORMAL"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_green",
+      "top": 265,
+      "left": 710,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "yellow",
+      "top": 200,
+      "left": 810,
+      "attrs": {
+        "color": "yellow",
+        "label": "CAUTION"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_yellow",
+      "top": 265,
+      "left": 800,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "red",
+      "top": 200,
+      "left": 900,
+      "attrs": {
+        "color": "red",
+        "label": "DANGER"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_red",
+      "top": 265,
+      "left": 890,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 360,
+      "left": 955,
+      "attrs": {
+        "volume": "0.3"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo",
+      "top": 385,
+      "left": 680,
+      "attrs": {
+        "horn": "single"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "street1",
+      "top": 570,
+      "left": 365,
+      "attrs": {
+        "color": "white",
+        "label": "STREET 1"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_street1",
+      "top": 635,
+      "left": 355,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "street2",
+      "top": 570,
+      "left": 475,
+      "attrs": {
+        "color": "white",
+        "label": "STREET 2"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_street2",
+      "top": 635,
+      "left": 465,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "title",
+      "top": -70,
+      "left": 290,
+      "attrs": {
+        "text": "HYDROALERT - FLOOD MONITORING & ROAD SAFETY"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "waterLabel",
+      "top": 0,
+      "left": 15,
+      "attrs": {
+        "text": "WATER LEVEL (PROBE SIMULATOR)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "ultraLabel",
+      "top": 125,
+      "left": 5,
+      "attrs": {
+        "text": "ULTRASONIC SENSOR"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lightLabel",
+      "top": 315,
+      "left": 5,
+      "attrs": {
+        "text": "AMBIENT LIGHT (LDR)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lcdLabel",
+      "top": -35,
+      "left": 650,
+      "attrs": {
+        "text": "LIVE STATUS DISPLAY"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "servoLabel",
+      "top": 340,
+      "left": 660,
+      "attrs": {
+        "text": "ROAD BARRIER"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "buzzerLabel",
+      "top": 320,
+      "left": 935,
+      "attrs": {
+        "text": "ALARM"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "streetLabel",
+      "top": 525,
+      "left": 360,
+      "attrs": {
+        "text": "AUTOMATIC STREETLIGHTS"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "uno:5",
+      "green:A",
+      "green",
+      []
+    ],
+    [
+      "green:C",
+      "r_green:1",
+      "black",
+      []
+    ],
+    [
+      "r_green:2",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "uno:6",
+      "yellow:A",
+      "yellow",
+      []
+    ],
+    [
+      "yellow:C",
+      "r_yellow:1",
+      "black",
+      []
+    ],
+    [
+      "r_yellow:2",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "uno:7",
+      "red:A",
+      "red",
+      []
+    ],
+    [
+      "red:C",
+      "r_red:1",
+      "black",
+      []
+    ],
+    [
+      "r_red:2",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "uno:8",
+      "street1:A",
+      "purple",
+      []
+    ],
+    [
+      "street1:C",
+      "r_street1:1",
+      "black",
+      []
+    ],
+    [
+      "r_street1:2",
+      "uno:GND.3",
+      "black",
+      []
+    ],
+    [
+      "uno:9",
+      "street2:A",
+      "purple",
+      []
+    ],
+    [
+      "street2:C",
+      "r_street2:1",
+      "black",
+      []
+    ],
+    [
+      "r_street2:2",
+      "uno:GND.3",
+      "black",
+      []
+    ],
+    [
+      "uno:5V",
+      "water:VCC",
+      "red",
+      []
+    ],
+    [
+      "uno:GND.2",
+      "water:GND",
+      "black",
+      []
+    ],
+    [
+      "uno:5V",
+      "ultra:VCC",
+      "red",
+      []
+    ],
+    [
+      "uno:GND.2",
+      "ultra:GND",
+      "black",
+      []
+    ],
+    [
+      "uno:5V",
+      "ldr:VCC",
+      "red",
+      []
+    ],
+    [
+      "uno:GND.2",
+      "ldr:GND",
+      "black",
+      []
+    ],
+    [
+      "uno:5V",
+      "lcd:VCC",
+      "red",
+      []
+    ],
+    [
+      "uno:GND.2",
+      "lcd:GND",
+      "black",
+      []
+    ],
+    [
+      "uno:A0",
+      "water:SIG",
+      "orange",
+      []
+    ],
+    [
+      "uno:2",
+      "ultra:TRIG",
+      "purple",
+      []
+    ],
+    [
+      "uno:3",
+      "ultra:ECHO",
+      "yellow",
+      []
+    ],
+    [
+      "uno:A1",
+      "ldr:AO",
+      "orange",
+      []
+    ],
+    [
+      "uno:A4",
+      "lcd:SDA",
+      "blue",
+      []
+    ],
+    [
+      "uno:A5",
+      "lcd:SCL",
+      "green",
+      []
+    ],
+    [
+      "uno:10",
+      "servo:PWM",
+      "purple",
+      []
+    ],
+    [
+      "uno:5V",
+      "servo:V+",
+      "red",
+      []
+    ],
+    [
+      "uno:GND.3",
+      "servo:GND",
+      "black",
+      []
+    ],
+    [
+      "uno:11",
+      "buzzer:2",
+      "purple",
+      []
+    ],
+    [
+      "uno:GND.1",
+      "buzzer:1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

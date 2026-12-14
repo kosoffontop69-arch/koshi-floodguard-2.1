@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>THE HYDROALERT — Flood Monitoring &amp; Automatic Road Safety</title>
+  <meta name="description" content="THE HYDROALERT is an Arduino Uno flood monitoring and automatic road safety system. Dual water-level sensing, LCD status, LED and buzzer warnings, automatic streetlights and a servo road barrier.">
+  <meta name="theme-color" content="#06121c">
+  <meta property="og:title" content="THE HYDROALERT">
+  <meta property="og:description" content="Arduino Uno flood monitoring and automatic road safety system — dual water-level sensing, warnings, streetlights and a servo road barrier.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/circuit.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="THE HYDROALERT home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2.7c3.2 3.6 6.2 6.6 6.2 10.1a6.2 6.2 0 0 1-12.4 0C5.8 9.3 8.8 6.3 12 2.7Z"/><path d="M8.6 13.4c.6 1.5 1.8 2.4 3.4 2.6"/></svg>
+        </span>
+        <span class="brand-text">THE <strong>HYDROALERT</strong></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#components">Components</a>
+        <a href="#demo">Demo</a>
+        <a href="#build">Build</a>
+        <a class="nav-github" href="https://github.com/kosoffontop69-arch/the-hydroalert" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.36 1.09 2.93.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.56 4.94.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+          GitHub
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot"></span> Arduino Uno · School competition prototype</p>
+          <h1>THE <span>HYDROALERT</span></h1>
+          <p class="hero-sub">Flood Monitoring &amp; Automatic Road Safety System</p>
+          <p class="hero-lede">
+            Two independent water-level methods watch the channel, warn drivers
+            with LEDs and sound, and lower a miniature road barrier before flood
+            water reaches the road — all on one affordable Arduino Uno.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://wokwi.com/projects/483382377614205953" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+              Open Wokwi simulation
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/kosoffontop69-arch/the-hydroalert" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.36 1.09 2.93.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.56 4.94.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+              View source
+            </a>
+          </div>
+          <dl class="hero-stats">
+            <div><dt>2</dt><dd>water-level methods</dd></div>
+            <div><dt>4</dt><dd>system states</dd></div>
+            <div><dt>5 s</dt><dd>safe recovery hold</dd></div>
+            <div><dt>0</dt><dd>cloud services</dd></div>
+          </dl>
+        </div>
+
+        <div class="hero-visual" aria-label="Illustration of the HydroAlert status panel">
+          <div class="status-card">
+            <div class="status-head">
+              <span class="status-title">System status</span>
+              <span class="status-badge caution">CAUTION</span>
+            </div>
+            <div class="lcd" role="img" aria-label="LCD showing Water 62 percent and CAUTION, barrier OPEN">
+              <span class="lcd-line">Water:  62%</span>
+              <span class="lcd-line">CAUTION | OPEN</span>
+            </div>
+            <div class="status-rows">
+              <div class="status-row">
+                <span class="row-label">Warning LEDs</span>
+                <span class="led-set" aria-label="Yellow LED lit">
+                  <span class="led green"></span>
+                  <span class="led yellow lit"></span>
+                  <span class="led red"></span>
+                </span>
+              </div>
+              <div class="status-row">
+                <span class="row-label">Road barrier</span>
+                <span class="gate-pill open">OPEN</span>
+              </div>
+              <div class="status-row">
+                <span class="row-label">Streetlights</span>
+                <span class="gate-pill off">OFF · daylight</span>
+              </div>
+              <div class="status-row">
+                <span class="row-label">Alarm</span>
+                <span class="wave" aria-label="Intermittent beep"><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
+            </div>
+            <div class="water-scale" aria-hidden="true">
+              <span class="water-fill" style="width:62%"></span>
+            </div>
+            <p class="status-note">Illustrative status — not live hardware telemetry.</p>
+          </div>
+        </div>
+      </div>
+      <div class="hero-waves" aria-hidden="true">
+        <svg viewBox="0 0 1440 180" preserveAspectRatio="none"><path d="M0 90c120-40 240-40 360 0s240 40 360 0 240-40 360 0 240 40 360 0v90H0Z" fill="rgba(45,212,191,.10)"/><path d="M0 120c120-30 240-30 360 0s240 30 360 0 240-30 360 0 240 30 360 0v60H0Z" fill="rgba(56,189,248,.12)"/></svg>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2>From water level to road barrier</h2>
+          <p class="section-lede">A single Arduino Uno samples both sensors every 250&nbsp;ms, classifies the flood risk, and drives every output from that decision.</p>
+        </div>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num">01</span>
+            <h3>Water probe</h3>
+            <p>The analog water-level sensor on A0 reports how deep the water is as a 0–100&nbsp;% reading.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">02</span>
+            <h3>Ultrasonic check</h3>
+            <p>The HC-SR04 independently measures the air gap above the water and converts it to a second percentage.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">03</span>
+            <h3>Uno decides</h3>
+            <p>The higher valid reading selects NORMAL, CAUTION or DANGER. An invalid echo selects FAULT, never a fake 0&nbsp;%.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">04</span>
+            <h3>LCD status</h3>
+            <p>A 16×2 display shows the water percentage, the state and whether the barrier is OPEN or CLOSED.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">05</span>
+            <h3>Warnings</h3>
+            <p>Green, yellow and red LEDs plus three distinct buzzer patterns make the state obvious from a distance.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">06</span>
+            <h3>Automatic barrier</h3>
+            <p>A servo lowers the road barrier at DANGER or FAULT. It reopens only after five continuous safe seconds.</p>
+          </li>
+          <li class="step">
+            <span class="step-num">07</span>
+            <h3>Streetlights</h3>
+            <p>An LDR switches two streetlight LEDs on in darkness and off in daylight, with hysteresis to stop flicker.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Project features</p>
+          <h2>Simple, affordable, fail-safe</h2>
+          <p class="section-lede">Only features that are actually implemented — no Wi-Fi, no cloud dashboard, no hidden complexity.</p>
+        </div>
+        <div class="card-grid">
+          <article class="feature-card">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c3 3.4 5.6 6.2 5.6 9.4a5.6 5.6 0 0 1-11.2 0C6.4 9.2 9 6.4 12 3Z"/><path d="M9 13c.5 1.3 1.5 2.1 2.9 2.3"/></svg></span>
+            <h3>Dual sensing</h3>
+            <p>A water probe and an HC-SR04 measure the same channel in different ways. The higher valid reading wins, so a real high level is never averaged away.</p>
+          </article>
+          <article class="feature-card">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 3.5 20h17L12 3Z"/><path d="M12 9v5"/><path d="M12 17.2v.3"/></svg></span>
+            <h3>Fail-safe fault mode</h3>
+            <p>If the ultrasonic echo is missing or out of range, the barrier closes, the red LED lights and a fault tone sounds. The system never reports NORMAL.</p>
+          </article>
+          <article class="feature-card">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6 20V9l6-4 6 4v11"/><path d="M9 20v-6h6v6"/></svg></span>
+            <h3>Automatic barrier</h3>
+            <p>The servo holds the barrier CLOSED at boot and during DANGER or FAULT. It only moves when the requested position actually changes.</p>
+          </article>
+          <article class="feature-card">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0"/><path d="M7.5 12a4.5 4.5 0 0 1 9 0"/><path d="M11 12h2v8h-2z"/></svg></span>
+            <h3>Five-second recovery</h3>
+            <p>After the water falls, the barrier waits for five continuous safe seconds. Any unsafe sample resets the timer.</p>
+          </article>
+          <article class="feature-card">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z"/></svg></span>
+            <h3>Automatic streetlights</h3>
+            <p>Two LDR thresholds (700 / 550) switch both streetlight LEDs together and prevent flicker at dusk.</p>
+          </article>
+          <article class="feature-card">
+            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg></span>
+            <h3>Clear local display</h3>
+            <p>The 16×2 I²C LCD shows water percentage, state and barrier position, padded to exactly 16 columns so old text never remains.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="components">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Components</p>
+          <h2>What the project actually uses</h2>
+          <p class="section-lede">A standard Arduino kit covers almost everything. There is no ESP32, Wi-Fi module, RTC, SD card, GPS or GSM.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">HydroAlert bill of materials</caption>
+            <thead>
+              <tr><th scope="col">Component</th><th scope="col" class="num">Qty</th><th scope="col">Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Arduino Uno</td><td class="num">1</td><td>Main controller</td></tr>
+              <tr><td>Water-level sensor</td><td class="num">1</td><td>Analog water measurement</td></tr>
+              <tr><td>HC-SR04 ultrasonic sensor</td><td class="num">1</td><td>Independent water-level measurement</td></tr>
+              <tr><td>LCD1602 with I²C backpack</td><td class="num">1</td><td>Status and level display</td></tr>
+              <tr><td>Micro servo (SG90 / MG90S)</td><td class="num">1</td><td>Road barrier</td></tr>
+              <tr><td>Green / yellow / red LEDs</td><td class="num">3</td><td>NORMAL, CAUTION, DANGER / FAULT</td></tr>
+              <tr><td>LDR sensor module</td><td class="num">1</td><td>Automatic streetlights</td></tr>
+              <tr><td>White LEDs</td><td class="num">2</td><td>Streetlights</td></tr>
+              <tr><td>Piezo buzzer (passive)</td><td class="num">1</td><td>Audible warning</td></tr>
+              <tr><td>220 Ω resistors</td><td class="num">5+</td><td>LED current limiting</td></tr>
+              <tr><td>Breadboard + jumper wires</td><td class="num">—</td><td>Assembly</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">Recommended for real hardware: a separate regulated 5&nbsp;V, ≥1&nbsp;A servo supply with a common ground and a 470–1000&nbsp;µF capacitor.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="demo">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Demo</p>
+          <h2>Run it in the browser</h2>
+          <p class="section-lede">The Wokwi project is the authoritative interactive build. Move the water potentiometer and the ultrasonic distance slider to drive every state.</p>
+        </div>
+
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="demo-card-head">
+              <span class="icon small" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg></span>
+              <h3>Wokwi simulation</h3>
+            </div>
+            <p>Arduino Uno, water probe, HC-SR04, LCD, LEDs, servo, buzzer, LDR and two streetlights — wired exactly like the physical build.</p>
+            <ul class="check-list">
+              <li>Drag <strong>WATER LEVEL</strong> to 20 %, 60 % and 80 %.</li>
+              <li>Move the <strong>HC-SR04 distance</strong> beyond 23 cm to trigger FAULT.</li>
+              <li>Lower the LDR light to switch both streetlights on.</li>
+              <li>Watch the LCD, Serial Monitor and servo arm.</li>
+            </ul>
+            <a class="btn btn-primary full" href="https://wokwi.com/projects/483382377614205953" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+              Launch the simulation
+            </a>
+            <p class="fine-print">Wokwi is a free third-party simulator. The project ID stays the same across updates.</p>
+          </article>
+
+          <article class="sim-card" aria-labelledby="sim-title">
+            <div class="demo-card-head">
+              <span class="icon small" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l3-4"/><circle cx="12" cy="17" r="1.2"/></svg></span>
+              <h3 id="sim-title">Threshold explorer</h3>
+            </div>
+            <div class="sim-screen" aria-hidden="true">
+              <div class="sim-lcd">
+                <span id="simLine1">Water:  18%</span>
+                <span id="simLine2">NORMAL | OPEN</span>
+              </div>
+              <div class="sim-indicators">
+                <span class="sim-led green lit" id="simGreen"></span>
+                <span class="sim-led yellow" id="simYellow"></span>
+                <span class="sim-led red" id="simRed"></span>
+                <span class="sim-gate" id="simGate">OPEN</span>
+              </div>
+              <div class="sim-barrier">
+                <span class="sim-post"></span>
+                <span class="sim-arm" id="simArm"></span>
+                <span class="sim-road"></span>
+              </div>
+            </div>
+            <label class="sim-label" for="simLevel">Water level <output id="simLevelOut" for="simLevel">18%</output></label>
+            <input class="sim-range" type="range" id="simLevel" min="0" max="100" step="1" value="18">
+            <div class="sim-legend">
+              <span><i class="dot green"></i> &lt; 50 %</span>
+              <span><i class="dot amber"></i> 50–74 %</span>
+              <span><i class="dot red"></i> ≥ 75 %</span>
+            </div>
+            <p class="fine-print">Illustrative only. The values are computed in your browser with the same thresholds and five-second recovery rule as the firmware — they are not live physical hardware readings.</p>
+          </article>
+        </div>
+
+        <div class="gallery-head">
+          <h3>Simulation states</h3>
+          <p>Captured from the Wokwi project.</p>
+        </div>
+        <div class="gallery">
+          <figure class="shot">
+            <img src="assets/circuit.png" alt="Wokwi circuit with the Arduino Uno, water probe, ultrasonic sensor, LCD, LEDs, servo, buzzer and streetlights" loading="lazy" width="1280" height="720">
+            <figcaption><strong>Circuit</strong> — labelled competition layout.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/normal.png" alt="Simulation showing the green LED, open barrier and NORMAL status" loading="lazy" width="1280" height="720">
+            <figcaption><strong>NORMAL</strong> — green LED, barrier open, buzzer silent.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/caution.png" alt="Simulation showing the yellow LED, open barrier and CAUTION status" loading="lazy" width="1280" height="720">
+            <figcaption><strong>CAUTION</strong> — yellow LED, intermittent 1 kHz beep.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/danger.png" alt="Simulation showing the red LED, closed barrier and DANGER status" loading="lazy" width="1280" height="720">
+            <figcaption><strong>DANGER</strong> — red LED, continuous 2 kHz alarm, barrier closed.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/fault.png" alt="Simulation showing the red LED, closed barrier and ultrasonic fault message" loading="lazy" width="1280" height="720">
+            <figcaption><strong>FAULT</strong> — invalid echo, barrier closed, 1.5 kHz fault beep.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="build">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Hardware construction</p>
+          <h2>Wire it, upload it, calibrate it</h2>
+          <p class="section-lede">The pin map below is identical in sketch.ino, diagram.json and the Wokwi project.</p>
+        </div>
+
+        <div class="build-grid">
+          <div>
+            <h3 class="subhead">Pin map</h3>
+            <div class="table-wrap compact">
+              <table class="data-table pin-table">
+                <caption class="sr-only">Arduino Uno pin assignments</caption>
+                <thead><tr><th scope="col">Component</th><th scope="col">Pin</th></tr></thead>
+                <tbody>
+                  <tr><td>HC-SR04 TRIG</td><td><code>D2</code></td></tr>
+                  <tr><td>HC-SR04 ECHO</td><td><code>D3</code></td></tr>
+                  <tr><td>Green LED</td><td><code>D5</code></td></tr>
+                  <tr><td>Yellow LED</td><td><code>D6</code></td></tr>
+                  <tr><td>Red LED</td><td><code>D7</code></td></tr>
+                  <tr><td>Streetlight 1</td><td><code>D8</code></td></tr>
+                  <tr><td>Streetlight 2</td><td><code>D9</code></td></tr>
+                  <tr><td>Servo signal</td><td><code>D10</code></td></tr>
+                  <tr><td>Buzzer</td><td><code>D11</code></td></tr>
+                  <tr><td>Water probe</td><td><code>A0</code></td></tr>
+                  <tr><td>LDR module</td><td><code>A1</code></td></tr>
+                  <tr><td>LCD SDA / SCL</td><td><code>A4 / A5</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="table-note">LCD I²C address <code>0x27</code>. Every LED needs a 220&nbsp;Ω series resistor.</p>
+          </div>
+
+          <div>
+            <h3 class="subhead">Wiring overview</h3>
+            <ul class="check-list spaced">
+              <li>Connect the breadboard 5&nbsp;V and GND rails to the Uno.</li>
+              <li>LCD: VCC/GND to the rails, SDA → <code>A4</code>, SCL → <code>A5</code>.</li>
+              <li>Status LEDs: anode → 220&nbsp;Ω → D5/D6/D7, cathode → GND.</li>
+              <li>Streetlights: anode → 220&nbsp;Ω → D8/D9, cathode → GND.</li>
+              <li>Water probe AO → <code>A0</code>; LDR AO → <code>A1</code>.</li>
+              <li>HC-SR04: TRIG → <code>D2</code>, ECHO → <code>D3</code>.</li>
+              <li>Buzzer + → <code>D11</code>, − → GND.</li>
+              <li>Servo signal → <code>D10</code>, GND common, V+ to a separate 5&nbsp;V supply.</li>
+            </ul>
+
+            <h3 class="subhead">Setup</h3>
+            <ol class="setup-list">
+              <li>Install the Arduino IDE, then the <strong>LiquidCrystal I2C</strong> library. The <strong>Servo</strong> library is bundled.</li>
+              <li>Open <code>sketch.ino</code>, select <strong>Arduino Uno</strong> and the correct port, then upload.</li>
+              <li>Open the Serial Monitor at <strong>9600 baud</strong>.</li>
+              <li>Calibrate <code>WATER_DRY</code>, <code>WATER_FULL</code>, <code>EMPTY_CM</code> and <code>FULL_CM</code> for your own probe and container.</li>
+              <li>Power the servo from its own regulated 5&nbsp;V supply and join the grounds.</li>
+            </ol>
+            <div class="callout">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3.5 20h17L12 3Z"/><path d="M12 9v5"/><path d="M12 17.2v.3"/></svg>
+              <p><strong>Power note.</strong> A servo can draw 0.5–1.5&nbsp;A and brown out the Uno. Use a separate regulated 5&nbsp;V supply (≥1&nbsp;A) with a common ground and a 470–1000&nbsp;µF capacitor. Never back-feed the Uno's 5&nbsp;V pin while USB is connected.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="source">
+      <div class="wrap source-wrap">
+        <div>
+          <p class="eyebrow">Download &amp; source</p>
+          <h2>Everything is in one repository</h2>
+          <p class="section-lede">Firmware, Wokwi circuit, documentation and this website. No build step, no package manager, no backend.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/kosoffontop69-arch/the-hydroalert" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.36 1.09 2.93.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.56 4.94.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+              Open GitHub repository
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/kosoffontop69-arch/the-hydroalert/archive/refs/heads/main.zip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              Download ZIP
+            </a>
+          </div>
+        </div>
+        <ul class="file-list">
+          <li><code>sketch.ino</code><span>Arduino Uno firmware</span></li>
+          <li><code>diagram.json</code><span>Wokwi circuit</span></li>
+          <li><code>libraries.txt</code><span>Wokwi libraries</span></li>
+          <li><code>docs/</code><span>Wiring, components, logic, tests</span></li>
+          <li><code>website/</code><span>This static showcase</span></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <a class="brand footer-brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2.7c3.2 3.6 6.2 6.6 6.2 10.1a6.2 6.2 0 0 1-12.4 0C5.8 9.3 8.8 6.3 12 2.7Z"/><path d="M8.6 13.4c.6 1.5 1.8 2.4 3.4 2.6"/></svg>
+          </span>
+          <span class="brand-text">THE <strong>HYDROALERT</strong></span>
+        </a>
+        <p class="footer-tagline">Flood Monitoring &amp; Automatic Road Safety System · Arduino Uno · Version 1.0</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://wokwi.com/projects/483382377614205953" target="_blank" rel="noopener">Wokwi</a>
+        <a href="https://github.com/kosoffontop69-arch/the-hydroalert" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/kosoffontop69-arch/the-hydroalert/blob/main/docs/WIRING.md" target="_blank" rel="noopener">Wiring guide</a>
+        <a href="https://github.com/kosoffontop69-arch/the-hydroalert/blob/main/LICENSE_STATUS.md" target="_blank" rel="noopener">Licence</a>
+      </div>
+    </div>
+    <div class="wrap disclaimer">
+      <p><strong>Disclaimer.</strong> THE HYDROALERT is a school demonstration prototype, not a certified flood-warning or road-safety system. Do not use it as the sole basis for a real road closure or a personal-safety decision. The illustrative simulator on this page is not connected to physical hardware; circuit and state screenshots were captured from the Wokwi simulation. The physical prototype has not been assembled or tested.</p>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const level = document.getElementById('simLevel');
+      const out = document.getElementById('simLevelOut');
+      const line1 = document.getElementById('simLine1');
+      const line2 = document.getElementById('simLine2');
+      const green = document.getElementById('simGreen');
+      const yellow = document.getElementById('simYellow');
+      const red = document.getElementById('simRed');
+      const gate = document.getElementById('simGate');
+      const arm = document.getElementById('simArm');
+      if (!level || !out) return;
+
+      const CAUTION = 50, DANGER = 75, REOPEN = 65, RECOVERY_MS = 5000;
+      let closed = false;
+      let recovering = false;
+      let safeSince = 0;
+
+      function render() {
+        const v = Number(level.value);
+        const now = Date.now();
+        let state = v >= DANGER ? 'DANGER' : v >= CAUTION ? 'CAUTION' : 'NORMAL';
+
+        if (state === 'DANGER') {
+          closed = true;
+          recovering = false;
+        } else if (closed) {
+          if (v <= REOPEN) {
+            if (!recovering) { recovering = true; safeSince = now; }
+            else if (now - safeSince >= RECOVERY_MS) { closed = false; recovering = false; }
+          } else {
+            recovering = false;
+          }
+        }
+
+        out.textContent = v + '%';
+        line1.textContent = 'Water: ' + String(v).padStart(3, ' ') + '%';
+        line2.textContent = state + ' | ' + (closed ? 'CLOSED' : 'OPEN');
+        green.classList.toggle('lit', state === 'NORMAL');
+        yellow.classList.toggle('lit', state === 'CAUTION');
+        red.classList.toggle('lit', state === 'DANGER');
+        gate.textContent = closed ? 'CLOSED' : 'OPEN';
+        gate.classList.toggle('closed', closed);
+        arm.classList.toggle('closed', closed);
+      }
+
+      level.addEventListener('input', render);
+      setInterval(render, 250);
+      render();
+    })();
+  </script>
+</body>
+</html>
