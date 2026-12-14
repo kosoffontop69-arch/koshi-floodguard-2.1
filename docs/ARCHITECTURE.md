@@ -153,7 +153,7 @@ Rules:
 ## 7. MQTT and HTTP
 
 - **Wokwi demo:** plain MQTT to `broker.emqx.io:1883`, topic prefix
-  `koshi/floodguard2/sim2026`, client `koshi-fg21-<chip>`, 2 s telemetry,
+  `koshi/floodguard2/sim2026`, client `koshi-fg21-<chip>-<boot>`, 2 s telemetry,
   120 s keepalive (tolerates Wokwi's slow simulated clock).
 - **Physical:** MQTT over TLS only. Host/port/user/password/CA come from
   `secrets.h`. `mqttConfigured()` is false if the host or CA is missing, so

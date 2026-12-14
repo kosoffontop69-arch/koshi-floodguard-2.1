@@ -4,14 +4,11 @@
 **Version:** 2.1.0
 **Release date:** 2026-12-13
 **Wokwi project:** https://wokwi.com/projects/483296757987164161
-**Local folder:** `C:\Users\KRISH\koshi-floodguard-2`
-**Baseline backup:** `C:\Users\KRISH\koshi-floodguard-2-backup-v2.0`
+**Repository:** https://github.com/kosoffontop69-arch/koshi-floodguard-2.1
 
-This report supersedes no existing report; no release report existed for 2.0.
-It is linked from `README.md` and `CHANGELOG.md`. User instruction: "Create
-V2_1_RELEASE_REPORT.md Include: Completed fixes. Remaining bugs. Compile
-results. Wokwi results. Dashboard results. Test results. Known limitations.
-Hardware preparation."
+This report covers the 2.1.0 safety release. The 2.1.1 live-link patch and
+the 2.1.2 workspace/dashboard cleanup are recorded in `CHANGELOG.md`; they do
+not change the safety logic. It is linked from `README.md` and `CHANGELOG.md`.
 
 ---
 
@@ -20,7 +17,7 @@ Hardware preparation."
 | Item | Value |
 |---|---|
 | Name | Koshi FloodGuard 2.1 |
-| Firmware | `firmware/koshi_floodguard.ino` — 3,292 lines |
+| Firmware | `firmware/koshi_floodguard/koshi_floodguard.ino` — 3,370 lines after the 2.1.2 cleanup |
 | Wokwi title | Koshi FloodGuard 2.1 (project ID preserved) |
 | Board | ESP32 DevKit C V4 |
 | Build modes | `KOSHI_MODE_WOKWI` (verified), `KOSHI_MODE_PHYSICAL` (compile/boot verified) |
@@ -145,7 +142,7 @@ breakout and DS1307/DS3231 module if not already available.
 of DHT22 on GPIO15; HC-SR04 ECHO divider; DS1307 level shifting; external servo
 power; 3.3 V-safe water/rain/LDR outputs. See `docs/WIRING.md`.
 
-**Security:** copy `firmware/secrets.h.example` to `firmware/secrets.h`, set
+**Security:** copy `firmware/koshi_floodguard/secrets.h.example` to `firmware/koshi_floodguard/secrets.h`, set
 Wi-Fi, MQTT TLS host/port/user/password/CA, a unique topic namespace and
 `KOSHI_HTTP_CONTROL_TOKEN`, then select `KOSHI_MODE_PHYSICAL`. If the secure
 configuration is incomplete, MQTT and remote ACK remain disabled.
@@ -180,9 +177,9 @@ connection, physical button validation, enclosure and power validation.
 - `screenshots/wokwi-2.1-warning.png` (WARNING, open barrier)
 - `screenshots/wokwi-2.1-danger.png` (DANGER, closed barrier)
 - `screenshots/wokwi-2.1-critical.png` (CRITICAL, closed barrier)
-- Existing 2.0 screenshots are retained for historical reference:
-  `wokwi-normal-final.png`, `wokwi-danger-80.png`,
-  `dashboard-live-desktop.png`, `dashboard-live-mobile.png`.
+- `screenshots/vercel-linkhealth-desktop.png`
+- `screenshots/vercel-linkhealth-mobile.png`
+- `screenshots/wokwi-serial-diagnostics.png` (broker/device link-health evidence)
 
 ## J. Release verdict
 

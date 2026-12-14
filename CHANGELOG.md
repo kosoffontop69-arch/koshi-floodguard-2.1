@@ -5,6 +5,52 @@ this 2.1 release. It is linked from `README.md` and
 `V2_1_RELEASE_REPORT.md`. User instruction: "Create CHANGELOG.md List every
 significant version 2.1 change."
 
+## [2.1.2] — 2026-12-13
+
+Workspace cleanup, dashboard rendering performance and documentation
+consolidation. **No firmware safety logic, thresholds, MQTT topics or broker
+changed.**
+
+### Repository
+
+- One canonical workspace; removed the duplicate distribution/staging copies
+  and the superseded 2.0 screenshots.
+- Added `.gitattributes` (LF for sketch/web sources), a single MQTT reference
+  (`docs/MQTT.md`) and sanitized `examples/` configuration guides.
+- Moved `secrets.h.example` beside the sketch
+  (`firmware/koshi_floodguard/`) so `#include "secrets.h"` resolves correctly
+  in Arduino IDE 2.x.
+- Consolidated the README and removed stale release/packaging artifacts.
+
+### Dashboard
+
+- Render loop reduced from 500 ms to 1 s; the event list, health grid, trend
+  chart, quality flags and link-health rows are rebuilt only when their
+  content signature changes.
+- Hidden tabs skip repaints and paint the latest frame on return.
+- MQTT reconnect now ignores late events from a superseded client, so a
+  reconnect cannot overwrite the new link state.
+- Live chart history capped at 60 frames (2 min at 2 s) to match the label.
+- Added a data-URI favicon, theme metadata and a reduced-motion stylesheet
+  preference. No visual identity or feature was removed.
+
+### Firmware
+
+- Removed unused symbols (`stateRank`, `severityName`/`EventSeverity`,
+  `remoteAckAllowed`, `wifiStateChanges`, `sdErrorReported`, `bootMs`,
+  `lastButtonCheckMs`, `wifiWasConnected`) and one duplicate declaration.
+- Event payloads now report the actual build source (`WOKWI_ESP32` or
+  `PHYSICAL_ESP32`) instead of a hardcoded Wokwi label.
+- Added explicit `initializeWebServer()`/`printMetrics()` prototypes and
+  corrected a CSV column-count comment. **No behaviour change in Wokwi mode.**
+
+### Documentation
+
+- README now covers purpose, architecture, Wokwi, dashboard, download, local
+  run, firmware configuration, MQTT, namespaces, physical build, components
+  and limitations.
+- Removed personal absolute paths and stale firmware line counts/hashes.
+
 ## [2.1.1] — 2026-12-13
 
 Live-link reliability patch. No safety logic, thresholds, topics or broker

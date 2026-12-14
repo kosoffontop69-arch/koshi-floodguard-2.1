@@ -2,8 +2,8 @@
 
 **Audit date:** 2026-12-13
 **Baseline:** Koshi FloodGuard 2.0 (Wokwi project 483296757987164161)
-**Audited source:** `firmware/koshi_floodguard.ino` (2,199 lines in the 2.0 baseline)
-**Upgrade target:** `C:\Users\KRISH\koshi-floodguard-2`
+**Audited source:** `firmware/koshi_floodguard/koshi_floodguard.ino` (2,199 lines in the 2.0 baseline)
+**Upgrade target:** this repository
 
 This new audit document supersedes no existing file: `docs/ARCHITECTURE.md`,
 `docs/TESTING.md` and `docs/WIRING.md` remain the design/test/wiring guides and

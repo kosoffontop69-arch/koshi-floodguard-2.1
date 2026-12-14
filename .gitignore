@@ -10,25 +10,29 @@ desktop.ini
 .env.*
 *.local
 .claude/
+.vscode/
 arduino_secrets.h
-# 2.1 physical build secrets and certificates - never commit these
+# Never commit the physical-build secrets file. It lives beside the sketch.
 secrets.h
 firmware/secrets.h
+firmware/koshi_floodguard/secrets.h
 *.pem
 *.crt
 *.key
 .pio/
 build/
 
-# Logs and temporary files
+# Logs, temporary files and release archives
 *.log
 *.tmp
 *.bak
+*.zip
+*.sha256
 
 # Node (not required for the dashboard, but safe)
 node_modules/
 npm-debug.log*
 
-# Keep the pinned dashboard vendor file, screenshots, and all project sources.
+# Keep the pinned dashboard vendor file, screenshots and all project sources.
 !dashboard/vendor/mqtt.min.js
 !screenshots/*.png

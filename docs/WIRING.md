@@ -153,9 +153,9 @@ flyback diode.
 5. Wire the LEDs with resistors, the button, the buzzer and the servo signal.
    Connect the servo V+ to the external supply.
 6. Wire the microSD (3.3 V, CS pull-up).
-7. Copy `firmware/secrets.h.example` to `firmware/secrets.h`, fill in Wi-Fi
-   and MQTT TLS values, set `KOSHI_BUILD_MODE` to `KOSHI_MODE_PHYSICAL`, and
-   flash the firmware.
+7. Copy `firmware/koshi_floodguard/secrets.h.example` to
+   `firmware/koshi_floodguard/secrets.h`, fill in Wi-Fi and MQTT TLS values,
+   set `KOSHI_BUILD_MODE` to `KOSHI_MODE_PHYSICAL`, and flash the firmware.
 8. Open Serial at 115200 and verify `[RTC]`, `[SD]`, `[WIFI]`, `[MQTT]`, then
    each sensor and the `metrics` command.
 9. Calibrate the water/rain/LDR/ultrasonic inputs (see

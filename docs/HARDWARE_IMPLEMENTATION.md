@@ -33,8 +33,9 @@ sensor types above.
 
 1. Set the build mode in the firmware configuration section:
    `#define KOSHI_BUILD_MODE KOSHI_MODE_PHYSICAL`.
-2. Copy `firmware/secrets.h.example` to `firmware/secrets.h`, fill in Wi-Fi,
-   MQTT TLS host/port/user/password/CA and `KOSHI_HTTP_CONTROL_TOKEN`.
+2. Copy `firmware/koshi_floodguard/secrets.h.example` to
+   `firmware/koshi_floodguard/secrets.h`, fill in Wi-Fi, MQTT TLS
+   host/port/user/password/CA and `KOSHI_HTTP_CONTROL_TOKEN`.
 3. Keep `secrets.h` out of git and out of screenshots.
 4. If the secure MQTT values are incomplete, the firmware deliberately stays
    local-only (no MQTT, no remote ACK). Local flood safety still runs.

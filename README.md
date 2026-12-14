@@ -1,104 +1,215 @@
 # KOSHI FLOODGUARD 2.1
 
-**Smart Flood Monitoring, Early Warning & Automatic Road Safety System**
+**Smart flood monitoring, early warning and automatic road safety — an ESP32
+demonstration prototype for Koshi Province, Nepal.**
 
-A competition-grade ESP32 prototype built for the Mero Coding Class Robotics & IoT Competition (Nepal), addressing the flood risk faced by communities in Koshi Province. The system monitors a river/road channel with two independent water-level methods, tracks rainfall, temperature, humidity and ambient light, classifies danger with hysteresis, closes a miniature road barrier automatically, and streams a live dashboard. It keeps working locally when Wi-Fi is lost.
+Koshi FloodGuard watches a river or road channel with two independent
+water-level methods, tracks rainfall, temperature, humidity and ambient light,
+classifies flood danger with hysteresis, closes a miniature road barrier, and
+streams a live dashboard. Local sensing, alarms, barrier control, LCD and CSV
+logging keep working when Wi-Fi or the MQTT broker is unavailable.
 
-> **Demonstration prototype only.** It is not a certified flood-warning system and must never be the sole basis for a real road closure or safety decision.
+> **Demonstration prototype only.** This is not a certified flood-warning or
+> road-safety system. Never use it as the sole basis for a real road closure
+> or a personal-safety decision.
 
-**Wokwi project:** https://wokwi.com/projects/483296757987164161
-**Local folder:** `C:\Users\KRISH\koshi-floodguard-2`
+| Resource | Link |
+|---|---|
+| **Live dashboard** | https://koshi-floodguard.vercel.app |
+| **Source code** | https://github.com/kosoffontop69-arch/koshi-floodguard-2.1 |
+| **Download ZIP** | https://github.com/kosoffontop69-arch/koshi-floodguard-2.1/archive/refs/heads/main.zip |
+| **Wokwi simulation** | https://wokwi.com/projects/483296757987164161 |
 
 ---
 
-## 1. What changed in 2.1
+## 1. What it does
 
-The upgrade is a safety and reliability release, not a redesign. The circuit,
-pin map and dashboard identity are preserved.
-
-| Area | 2.0 | 2.1 |
-|---|---|---|
-| Boot barrier | Servo driven OPEN, then sensors evaluated | Servo driven **CLOSED** before sensors/network; startup interlock |
-| Wi-Fi boot | Blocking connect up to 12 s | Asynchronous; network task starts last |
-| Warning combination | Evaluated only on the WARNING transition | Evaluated **every safety cycle** |
-| Ultrasonic | 3 × `pulseIn()` + `delay(60)` | Interrupt edge capture, non-blocking state machine, median |
-| Networking | In the safety loop | Dedicated FreeRTOS task on core 0 |
-| Remote ACK | Substring match, could clear critical reset | Strict `{"cmd":"ack"}`, MUTE-ONLY, local reset only |
-| Invalid samples | History used `0` | `null` in JSON, empty CSV fields with validity columns |
-| Sensor health | ONLINE/FAULT only | INITIALIZING / ONLINE / FAULT / STALE / SIMULATED |
-| Build | Wokwi only | `KOSHI_MODE_WOKWI` and `KOSHI_MODE_PHYSICAL` |
-| Physical security | None | TLS + CA + credentials + HTTP token; disabled if incomplete |
-
-A full list is in [`CHANGELOG.md`](CHANGELOG.md) and the engineering audit is
-in [`docs/AUDIT_V2_1.md`](docs/AUDIT_V2_1.md).
-
-## 2. What the prototype does
-
-- Measures water level with a potentiometer (virtual water-level sensor) **and** an HC-SR04 ultrasonic sensor.
-- Detects **rapid rises** (8 percentage points in a 30-second window) and **sensor disagreement** (>20 points for 10 seconds).
-- Classifies **NORMAL → CAUTION → WARNING → DANGER → CRITICAL** with 5-point hysteresis.
-- Monitors rainfall (context only), temperature/humidity (DHT22 in Wokwi, DHT11 physical), and ambient light.
-- Drives green/yellow/red LEDs and a piezo buzzer with distinct non-blocking patterns.
-- Closes a servo road barrier at DANGER/CRITICAL, on total sensor failure, on the WARNING + rapid-rise + heavy-rain combination, and while the critical latch is unresolved.
-- Reopens only after a safe level is stable for 20 seconds, sensors agree, no advisory is active, and any critical event has been locally acknowledged.
+- Measures water level with an analog water-level input **and** an HC-SR04
+  ultrasonic sensor. The higher valid reading drives the safety state; the
+  sensors are never averaged.
+- Detects **rapid rises** (8 percentage points in a 30-second window) and
+  **sensor disagreement** (>20 points for 10 seconds).
+- Classifies **NORMAL → CAUTION → WARNING → DANGER → CRITICAL** with 5-point
+  hysteresis.
+- Monitors rainfall (context only), temperature/humidity (DHT22 in Wokwi,
+  DHT11 on physical hardware) and ambient light.
+- Drives green/yellow/red LEDs and a piezo buzzer with distinct non-blocking
+  patterns.
+- Closes a servo barrier at DANGER/CRITICAL, on total sensor failure, on the
+  WARNING + rapid-rise + heavy-rain combination, while the critical latch is
+  unresolved, and during the startup interlock.
+- Reopens only after a safe level is stable for 20 seconds, sensors agree, no
+  advisory is active, and any critical event has been acknowledged locally.
 - Shows rotating information on a 16×2 I²C LCD.
-- Connects to Wi-Fi and serves an HTTP dashboard/API on the ESP32.
-- Publishes live telemetry over MQTT so the local competition dashboard works without Wokwi's paid Private Gateway.
-- Logs sensor readings and events to a microSD card as CSV, with a Serial fallback.
-- Keeps local sensing, warnings, barrier control, LCD and logging running when Wi-Fi, MQTT or the SD card fails.
+- Publishes live telemetry and events over MQTT so the static dashboard works
+  without Wokwi's paid Private Gateway.
+- Logs sensor readings and events to a microSD card as CSV, with a Serial
+  fallback.
+- Serves a self-contained HTTP dashboard/API on the ESP32 when that network
+  path is reachable.
+
+## 2. System architecture
+
+```
+Water input ─┐
+Ultrasonic  ─┤   ESP32 safety loop (core 1)          Network task (core 0)
+Rain input  ─┼─► fusion → validation → state ──┬──► Wi-Fi / MQTT / HTTP
+LDR         ─┤   machine → barrier/recovery    │    MQTT event publishing
+DHT11/22    ─┘   LEDs / buzzer / LCD / RTC     │    SD CSV writes
+                    ▲                           │
+                    │  mutex + bounded queues   │
+                    └───────────────────────────┘
+```
+
+- The **safety loop** owns sensors, warning state, barrier, recovery, LEDs,
+  buzzer, LCD, RTC and SD initialization. It never performs network I/O.
+- The **network task** owns Wi-Fi, MQTT, HTTP and SD writes. It shares state
+  through a mutex and bounded FreeRTOS queues.
+- The ultrasonic reader uses an ECHO-edge ISR and a non-blocking state machine
+  (no `pulseIn()` loop).
+- The barrier starts **CLOSED** on every boot. A restart can never open the
+  road automatically.
+- Remote ACK is **MUTE-ONLY**; the physical/local ACK is the only
+  critical-reset authority.
+
+Full details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## 3. Repository layout
 
 ```
 koshi-floodguard-2/
-├── firmware/koshi_floodguard.ino     # complete ESP32 firmware (Wokwi sketch.ino)
-├── firmware/secrets.h.example        # physical TLS/Wi-Fi/token template
-├── wokwi/diagram.json                # Wokwi circuit: 20 parts, 50 connections
-├── wokwi/libraries.txt               # exact Wokwi Library Manager names
-├── dashboard/index.html              # local competition dashboard
-├── dashboard/style.css
-├── dashboard/app.js                  # LIVE MQTT + clearly labelled DEMO engine
-├── dashboard/vendor/mqtt.min.js      # pinned mqtt.js (v5.10.1)
-├── docs/AUDIT_V2_1.md                # 2.1 engineering audit
-├── docs/ARCHITECTURE.md              # startup, safety loop, tasks, data flow
-├── docs/WIRING.md                    # Wokwi and physical wiring
-├── docs/SENSOR_CALIBRATION.md        # ADC, pots, water/rain modules, LDR
-├── docs/TESTING.md                   # 32 scenarios, evidence, limitations
-├── docs/HARDWARE_IMPLEMENTATION.md   # BOM, purchases, build notes
-├── screenshots/                      # verified session screenshots
+├── README.md
 ├── CHANGELOG.md
+├── LICENSE_STATUS.md
 ├── V2_1_RELEASE_REPORT.md
-└── README.md
+├── .gitignore
+├── .gitattributes
+├── firmware/
+│   └── koshi_floodguard/
+│       ├── koshi_floodguard.ino     # complete ESP32 firmware (Wokwi sketch.ino)
+│       └── secrets.h.example        # physical TLS/Wi-Fi/token template
+├── wokwi/
+│   ├── diagram.json                 # 34 items (20 components + 14 labels), 51 connections
+│   └── libraries.txt                # exact Wokwi Library Manager names
+├── dashboard/
+│   ├── index.html
+│   ├── style.css
+│   ├── app.js                       # LIVE MQTT + clearly labelled DEMO engine
+│   └── vendor/mqtt.min.js           # pinned mqtt.js (v5.10.1)
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── AUDIT_V2_1.md
+│   ├── MQTT.md
+│   ├── WIRING.md
+│   ├── SENSOR_CALIBRATION.md
+│   ├── TESTING.md
+│   └── HARDWARE_IMPLEMENTATION.md
+├── examples/
+│   ├── README.md
+│   ├── topic-namespaces.md
+│   └── physical-configuration.md
+└── screenshots/
 ```
 
-## 4. Components and pin map
+The Arduino sketch lives in a folder of the same name so Arduino IDE 2.x can
+open it directly. `secrets.h.example` sits beside the `.ino`, which is where
+`#include "secrets.h"` looks first. There is no Node/npm build step and no
+Python dependency for the dashboard.
 
-| Component | Wokwi part | ESP32 pin | Physical module |
-|---|---|---|---|
-| ESP32 DevKit C V4 | `board-esp32-devkit-c-v4` | — | ESP32 DevKit C V4 (purchase) |
-| LCD1602 I²C (0x27) | `wokwi-lcd1602` (`pins: i2c`) | SDA 21, SCL 22 | LCD1602 + PCF8574 backpack |
-| DS1307 RTC (0x68) | `wokwi-ds1307` | SDA 21, SCL 22 | DS1307 module (level shift) |
-| HC-SR04 ultrasonic | `wokwi-hc-sr04` | TRIG 26, ECHO 27 via 1k/2k divider | HC-SR04 |
-| Water-level potentiometer | `wokwi-potentiometer` | SIG 34 | analog water-level sensor |
-| Rainfall potentiometer | `wokwi-potentiometer` | SIG 35 | FC-37 rain module AO |
-| Photoresistor module | `wokwi-photoresistor-sensor` | AO 32 | LDR module AO |
-| DHT22 (Wokwi) | `wokwi-dht22` | SDA **15** | — |
-| DHT11 (physical) | — | SDA **4** + 10 kΩ pull-up | DHT11 |
-| Micro servo barrier | `wokwi-servo` | PWM 13 | SG90/MG90S + external 5 V |
-| Piezo buzzer | `wokwi-buzzer` | signal 14 | passive/active buzzer |
-| Green / yellow / red LEDs | `wokwi-led` + 220 Ω | 16 / 17 / 25 | LEDs + 220 Ω |
-| Acknowledgment button | `wokwi-pushbutton` | 1.l → 33, 2.l → GND | momentary button |
-| microSD (SPI) | `wokwi-microsd-card` | CS 5, SCK 18, MISO 19, MOSI 23 | microSD module (3.3 V) |
+## 4. Wokwi simulation
 
-Power in Wokwi: LCD/DHT/LDR/pots/microSD on **3V3**; HC-SR04, DS1307 and servo on **5V**; grounds distributed across GND.1/2/3. The firmware uses only ADC1 pins (32/34/35) for analog inputs, avoiding the Wi-Fi/ADC2 conflict.
+**Open:** https://wokwi.com/projects/483296757987164161
 
-**DHT pin note:** Wokwi's GPIO4 DHT22 timing fails even in Wokwi's official DHT22 example; GPIO15 was verified working. The simulation therefore uses **GPIO15** with a DHT22. Physical mode uses **GPIO4** with a **DHT11** (10 kΩ pull-up to 3.3 V). Do not compile physical mode into the Wokwi project.
+1. Press **Start the simulation** (green play control).
+2. Keep the Wokwi tab visible. Wokwi throttles a hidden simulation, which can
+   stop telemetry even though the dashboard's broker link stays healthy.
+3. Adjust the **WATER LEVEL** potentiometer, the **RAINFALL** potentiometer and
+   the **HC-SR04** distance slider.
+4. Watch the Serial Monitor, LEDs, buzzer, servo barrier and LCD pages.
 
-**Libraries (`wokwi/libraries.txt`):** `LiquidCrystal I2C`, `DHT sensor library for ESPx`, `RTClib`, `ESP32Servo`, `PubSubClient`. The microSD uses the ESP32 core's SD library. `WiFiClientSecure` is part of the ESP32 core.
+The saved project contains the verified 2.1.0 `KOSHI_MODE_WOKWI` firmware.
+The repository's 2.1.2 cleanup removes unused symbols and fixes the
+physical-mode event label; Wokwi-mode behaviour is unchanged, so the
+simulation does not need to be re-saved. The circuit has 34 diagram items
+(20 components and 14 text labels) and 51 connections. The project ID is
+preserved; do not overwrite the official project when experimenting — make
+your own Wokwi copy.
 
-## 5. Build modes
+The firmware uses DHT22 on **GPIO15** in Wokwi because Wokwi's GPIO4 DHT
+timing fails. Physical mode uses DHT11 on **GPIO4**. Do not compile the
+physical pin map into the Wokwi project.
 
-The firmware has one switch near the top of the configuration section:
+## 5. Live dashboard
+
+**Production:** https://koshi-floodguard.vercel.app
+
+The Vercel site is a static deployment of `dashboard/`; Vercel's project root
+directory is `dashboard`. It has no serverless functions, database or paid
+service.
+
+The dashboard distinguishes its data sources:
+
+| Badge | Meaning |
+|---|---|
+| **LIVE · WOKWI ESP32** | Valid telemetry arriving from the Wokwi ESP32 over MQTT |
+| **LIVE · PHYSICAL ESP32** | Valid telemetry arriving from a physical ESP32 |
+| **LIVE STALE · LAST FRAME SHOWN** | The last frame is older than the 20 s freshness window; its age is shown |
+| **DISCONNECTED · NO LIVE LINK** | No current MQTT link |
+| **DEMO MODE · SIMULATED** | The local digital twin is running; every value is simulated |
+
+- The dashboard starts in DEMO and switches to LIVE automatically when valid
+  telemetry arrives. Use **DEMO** / **LIVE MQTT** to switch manually.
+- **BROKER LINK** and **ESP32 TELEMETRY** are independent rows: a healthy
+  browser-to-broker socket does not prove the ESP32 is publishing.
+- Invalid samples are drawn as **gaps**, never as zero.
+- The ACK button is labelled mute-only and is disabled when the firmware
+  reports remote control unavailable.
+- Broker and topic preferences are stored only in the browser's
+  `localStorage`.
+
+## 6. Run the dashboard locally
+
+No install or build is required.
+
+**Option A — open the file directly**
+
+Open `dashboard/index.html` in Chrome, Edge, Firefox or Safari. CSS, JavaScript
+and the MQTT library load from the same folder.
+
+**Option B — serve the folder**
+
+```bash
+cd koshi-floodguard-2
+python -m http.server 8080 --directory dashboard
+```
+
+Then open http://localhost:8080/. Any static file server works.
+
+**Live MQTT:** the dashboard connects to
+`wss://broker.emqx.io:8084/mqtt` by default and subscribes to the
+`koshi/floodguard2/sim2026` namespace. HiveMQ
+(`wss://broker.hivemq.com:8884/mqtt`) is selectable as an alternate broker.
+The public broker is a demonstration service and may be unavailable.
+
+## 7. Configure the ESP32 firmware
+
+The complete sketch is `firmware/koshi_floodguard/koshi_floodguard.ino`.
+
+1. Install **Arduino IDE 2.x** or `arduino-cli`.
+2. Add the Espressif board package URL:
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+3. Install **esp32 by Espressif Systems** and select **ESP32 DevKit C V4**
+   (or a compatible ESP32-WROOM-32 board).
+4. Install these libraries with the Library Manager (or use
+   `wokwi/libraries.txt` in Wokwi):
+   - `LiquidCrystal I2C`
+   - `DHT sensor library for ESPx`
+   - `RTClib`
+   - `ESP32Servo`
+   - `PubSubClient`
+5. Open `firmware/koshi_floodguard/koshi_floodguard.ino`.
+
+Build modes:
 
 ```cpp
 #ifndef KOSHI_BUILD_MODE
@@ -111,9 +222,129 @@ The firmware has one switch near the top of the configuration section:
 | `KOSHI_MODE_WOKWI` | DHT22, GPIO15 | potentiometer 0–4095 → 0–100 % | potentiometer 0–4095 → 0–100 % | `Wokwi-GUEST`, public MQTT demo |
 | `KOSHI_MODE_PHYSICAL` | DHT11, GPIO4 | analog sensor, calibration constants | FC-37 module, calibration constants | credentials from `secrets.h`; TLS required |
 
-For physical builds: copy `firmware/secrets.h.example` to `firmware/secrets.h`, fill in Wi-Fi, MQTT TLS host/port/user/password/CA and the HTTP control token, then switch the build mode. `secrets.h` is git-ignored. If any secure value is missing, **MQTT and remote acknowledgment stay disabled**; local flood safety still runs.
+**Physical secrets:** copy
+`firmware/koshi_floodguard/secrets.h.example` to
+`firmware/koshi_floodguard/secrets.h`, fill in Wi-Fi, MQTT TLS
+host/port/user/password/CA and the HTTP control token, then select
+`KOSHI_MODE_PHYSICAL`. `secrets.h` is git-ignored. If any secure value is
+missing, MQTT and remote acknowledgment stay disabled; local flood safety still
+runs.
 
-## 6. How the warning logic works
+Never paste real credentials into the Wokwi editor, screenshots, issues or the
+repository.
+
+## 8. MQTT communication
+
+The demo uses the public EMQX broker and this namespace:
+
+```
+koshi/floodguard2/sim2026/telemetry   ESP32 → dashboard (every 2 s)
+koshi/floodguard2/sim2026/events      ESP32 → dashboard (on transitions/events)
+koshi/floodguard2/sim2026/cmd         dashboard → ESP32 (exact {"cmd":"ack"})
+```
+
+- **Transport:** MQTT over WebSocket (`wss://broker.emqx.io:8084/mqtt`) for the
+  browser; plain MQTT TCP `broker.emqx.io:1883` for the Wokwi ESP32.
+- **QoS:** 0. **Retain:** false. **Keepalive:** 30 s browser / 120 s firmware
+  (the longer firmware keepalive tolerates Wokwi's slowed clock).
+- **Command parser:** the firmware accepts only the exact payload
+  `{"cmd":"ack"}` on the exact command topic. Empty, oversized, malformed or
+  extra-field payloads are rejected.
+- **ACK policy:** remote ACK can only mute/unmute the audible alarm. It can
+  never clear the critical-reset latch, change a threshold or open the barrier.
+- **Reconnect:** the firmware retries the broker every 15 s and uses a unique
+  per-boot client ID so two simulator windows cannot kick each other. The
+  dashboard reconnects every 4 s and ignores events from a superseded client.
+- **Stale detection:** after 20 s without a telemetry frame the dashboard shows
+  **LIVE STALE** and the age of the last frame.
+
+Full payload and topic reference: [`docs/MQTT.md`](docs/MQTT.md).
+
+## 9. Use a unique MQTT namespace
+
+The default namespace is **public**. Any copy using it can see another team's
+telemetry and can send commands to the wrong device.
+
+1. Choose a short, lowercase prefix, for example
+   `koshi/floodguard2/kathmandu-a-01`.
+2. In the firmware, change:
+
+   ```cpp
+   #define KOSHI_TOPIC_NAMESPACE "koshi/floodguard2/kathmandu-a-01"
+   ```
+
+   For a physical build, put the override in `secrets.h` instead of editing
+   the public default.
+3. In the dashboard's **Topic prefix** field, enter exactly the same prefix and
+   click **RECONNECT LIVE**.
+4. Confirm the firmware boot log prints `[MQTT] topic <your-prefix>` and the
+   dashboard shows **LIVE** with a small age.
+
+A unique namespace reduces accidental cross-talk; it is **not**
+authentication. Physical deployments must use MQTT over TLS with broker
+credentials and a CA certificate.
+
+See [`examples/topic-namespaces.md`](examples/topic-namespaces.md).
+
+## 10. Build the physical prototype
+
+The physical build is documented and compile-checked, but it has **not** been
+tested on real hardware. The existing Arduino Uno cannot run this firmware:
+the ESP32 is required for built-in Wi-Fi, dual-core headroom, ADC1 pins and the
+Wokwi-compatible pin map.
+
+Read these before wiring:
+
+- [`docs/WIRING.md`](docs/WIRING.md) — pin map, ECHO divider, I²C level
+  shifting, servo power, DHT11 pull-up, microSD.
+- [`docs/SENSOR_CALIBRATION.md`](docs/SENSOR_CALIBRATION.md) — ADC raw values,
+  water/rain calibration, LDR curve, ultrasonic geometry.
+- [`docs/HARDWARE_IMPLEMENTATION.md`](docs/HARDWARE_IMPLEMENTATION.md) — BOM,
+  substitutions, build order, enclosure and security checklist.
+- [`examples/physical-configuration.md`](examples/physical-configuration.md) —
+  sanitized build-mode and secrets checklist.
+
+Critical electrical notes:
+
+- ESP32 GPIOs are **3.3 V**. The HC-SR04 ECHO output is 5 V; use the
+  **1 kΩ / 2 kΩ divider** (node → GPIO27, 2 kΩ to GND) or a level shifter.
+- The DS1307 is a 5 V I²C device. Use a **bidirectional I²C level shifter**
+  (or a 3.3 V-compatible DS3231) before connecting to GPIO21/22.
+- Power the servo from a **separate regulated 5 V supply** with a common
+  ground; add a 470–1000 µF bulk capacitor. Never drive a motor directly from
+  a GPIO.
+- The DHT11 data line needs a **10 kΩ pull-up to 3.3 V**.
+- LEDs use 220 Ω series resistors; the button uses the internal pull-up and
+  shorts to GND.
+- Measure the water/rain/LDR raw values with a multimeter and set the
+  calibration constants. Do not assume the Wokwi potentiometer scale.
+- Use a relay/MOSFET driver for any real pump or barrier motor, and add a fuse
+  and reverse-polarity protection.
+
+## 11. Required components
+
+| Component | Wokwi part | ESP32 pin | Physical module |
+|---|---|---|---|
+| ESP32 DevKit C V4 | `board-esp32-devkit-c-v4` | — | ESP32 DevKit C V4 (purchase) |
+| LCD1602 I²C (0x27) | `wokwi-lcd1602` (`pins: i2c`) | SDA 21, SCL 22 | LCD1602 + PCF8574 backpack |
+| DS1307 RTC (0x68) | `wokwi-ds1307` | SDA 21, SCL 22 | DS1307 module (level shift) |
+| HC-SR04 ultrasonic | `wokwi-hc-sr04` | TRIG 26, ECHO 27 via 1k/2k divider | HC-SR04 |
+| Water-level input | `wokwi-potentiometer` | SIG 34 | analog water-level sensor |
+| Rainfall input | `wokwi-potentiometer` | SIG 35 | FC-37 rain module AO |
+| Photoresistor module | `wokwi-photoresistor-sensor` | AO 32 | LDR module AO |
+| DHT22 (Wokwi) | `wokwi-dht22` | SDA **15** | — |
+| DHT11 (physical) | — | SDA **4** + 10 kΩ pull-up | DHT11 |
+| Micro servo barrier | `wokwi-servo` | PWM 13 | SG90/MG90S + external 5 V |
+| Piezo buzzer | `wokwi-buzzer` | signal 14 | passive/active buzzer |
+| Green / yellow / red LEDs | `wokwi-led` + 220 Ω | 16 / 17 / 25 | LEDs + 220 Ω |
+| Acknowledgment button | `wokwi-pushbutton` | 1.l → 33, 2.l → GND | momentary button |
+| microSD (SPI) | `wokwi-microsd-card` | CS 5, SCK 18, MISO 19, MOSI 23 | microSD module (3.3 V) |
+
+**Must purchase:** ESP32 DevKit C V4. A separate regulated 5 V ≥1 A servo
+supply is strongly recommended. Most other parts can be reused from a standard
+Arduino kit; see the BOM for substitutions.
+
+## 12. Safety and warning logic
 
 | Fused water level | State | Indicators |
 |---|---|---|
@@ -124,113 +355,28 @@ For physical builds: copy `firmware/secrets.h.example` to `firmware/secrets.h`, 
 | 90–100 % | CRITICAL | Red flashing, critical alarm; barrier CLOSED + reset latched |
 | both water sensors invalid | SENSOR FAILURE | Red fault double-blink, distinct fault tone; fail-safe barrier CLOSED |
 
-- **Hysteresis:** thresholds step up at 35/55/75/90 and step down 5 points below the current threshold, preventing chatter.
-- **Dual-sensor safety fusion:** when both sensors are valid the firmware uses the **higher** reading (never an average); the dashboard shows both and marks `SENSOR CHECK` if they differ by >20 points for 10 s.
-- **Degraded mode:** if only one water sensor is valid, that sensor drives the state and the dashboard/serial/CSV mark `DEGRADED` and name the trusted sensor. This is visible, never silent.
-- **Rapid rise:** a rolling 30 s buffer detects ≥8 points of rise; the advisory is held for 30 s and logged separately from the normal classification.
-- **Barrier safety:** closure is re-evaluated continuously. DANGER/CRITICAL, total sensor failure, the WARNING + rapid-rise + rainfall ≥70 % combination, the critical latch and the startup interlock all hold the barrier closed. WARNING alone leaves it open.
-- **Recovery:** requires level ≤30 %, healthy sensor(s), no unresolved mismatch/rapid-rise advisory, 20 s stable, and (after CRITICAL) a **local** ACK.
-- **ACK policy:** local button/serial `ack` mutes the audible alarm for 60 s and, once safe, clears the latched critical reset. Remote ACK over MQTT/HTTP is **MUTE-ONLY** and can never clear the latch, change a threshold or open the barrier.
-- **Startup interlock:** after every boot the barrier is closed and the system waits for the sensor grace period plus the full 20 s safe-recovery gate before the first opening. A restart cannot open the road automatically.
+- **Hysteresis:** thresholds step up at 35/55/75/90 and step down 5 points
+  below the current threshold.
+- **Dual-sensor fusion:** the higher valid reading wins; the dashboard shows
+  both and marks `SENSOR CHECK` if they differ by >20 points for 10 s.
+- **Degraded mode:** if only one water sensor is valid, that sensor drives the
+  state and the dashboard/serial/CSV mark `DEGRADED` and name the trusted
+  sensor.
+- **Barrier safety:** closure is re-evaluated continuously. DANGER/CRITICAL,
+  total sensor failure, the WARNING + rapid-rise + rainfall ≥70 % combination,
+  the critical latch and the startup interlock all hold the barrier closed.
+- **Recovery:** requires level ≤30 %, healthy sensor(s), no unresolved
+  advisory, 20 s stable, and (after CRITICAL) a **local** ACK.
+- **ACK policy:** local button/serial `ack` mutes the alarm for 60 s and, once
+  safe, clears the latched critical reset. Remote ACK is mute-only.
 
-## 7. Wokwi simulation
+## 13. Data logging
 
-The 2.1 firmware compiles and runs in the existing Wokwi project. The circuit
-is unchanged from 2.0 (20 parts, 50 connections); only the firmware was
-updated. The verified 2.1 session showed:
-
-- fail-safe boot with the barrier CLOSED;
-- asynchronous Wi-Fi/MQTT coming online after local safety init;
-- NORMAL at ~20 % opening only after the 20 s recovery gate;
-- WARNING at ~57 %, then automatic closure when rapid rise + heavy rain
-  (90 %) became true **without a state change**;
-- DANGER at ~79 %, CRITICAL at ~91 % with the latch;
-- remote ACK muting the alarm while the critical latch stayed set;
-- local ACK clearing the latch and the barrier reopening after the 20 s
-  recovery;
-- runtime sensor failure (`fault water on` + `fault ultra on`) producing
-  SENSOR_FAILURE, empty invalid CSV fields and a closed barrier;
-- Wi-Fi off leaving local monitoring and logging active, then Wi-Fi on
-  restoring MQTT.
-
-**Run:** open the project, press **Start the simulation**, adjust the two
-potentiometers and the HC-SR04 distance slider. The LCD rotates five pages
-every 3 s; the Serial Monitor shows boot, events, `[METRICS]` and `[DATA]`
-CSV lines. Wokwi's simulated clock can run slower than wall time under load;
-the demo therefore uses a 120 s MQTT keepalive.
-
-**Bench console (Serial):** `status`, `metrics`, `ack`, `ack remote`,
-`wifi off`, `wifi on`, `fault water|ultra|dht|sd on|off`, `fault clear`,
-`reboot`. These are local test commands; the dashboard cannot reach them.
-
-## 8. Dashboard access
-
-### Local competition dashboard (recommended)
-
-Open **`dashboard/index.html`** directly in Chrome (no server required for DEMO mode; the MQTT library is local).
-
-- **LIVE mode** connects to the public EMQX MQTT broker over WSS and subscribes to:
-  - `koshi/floodguard2/sim2026/telemetry`
-  - `koshi/floodguard2/sim2026/events`
-  - acknowledges with the exact JSON `{"cmd":"ack"}` on `koshi/floodguard2/sim2026/cmd`
-- The source badge distinguishes **LIVE · WOKWI ESP32**, **LIVE · PHYSICAL ESP32**, **LIVE STALE · LAST FRAME SHOWN**, **DISCONNECTED · NO LIVE LINK** and **DEMO MODE · SIMULATED**. The age of the last telemetry frame is always shown.
-- Invalid samples are drawn as **gaps**, never as zero.
-- Sensor health shows water, ultrasonic, rain, DHT, LDR, RTC, microSD, Wi-Fi and MQTT, with `SIMULATED`/`STALE`/`INITIALIZING` states.
-- **DEMO mode** runs a local digital twin of the same logic and is always labelled `DEMO MODE · SIMULATED`. If no live telemetry arrives, no value is ever shown as live.
-- HiveMQ WSS (`wss://broker.hivemq.com:8884/mqtt`) is selectable as an alternate broker.
-- The broker/topic preferences are stored only in the browser's `localStorage`.
-- The ACK button is disabled when the firmware reports remote control unavailable; it is labelled mute-only.
-
-#### Link health: broker ≠ device
-
-The sensor-health panel shows two independent rows, because a healthy browser
-socket says nothing about the ESP32:
-
-| Row | Values |
-| --- | --- |
-| **BROKER LINK** | `CONNECTED`, `RECONNECTING`, `DISCONNECTED`, `ERROR` |
-| **ESP32 TELEMETRY** | `RECEIVING LIVE DATA`, `WAITING FOR DEVICE`, `LIVE STALE`, `DEVICE DISCONNECTED` |
-| **LAST TELEMETRY** | wall-clock time, age, source (`WOKWI_ESP32` / `PHYSICAL_ESP32`) and payload size |
-| **SUBSCRIBED TOPIC** | the exact `…/telemetry` topic the broker acknowledged |
-
-**If BROKER LINK is CONNECTED but ESP32 TELEMETRY never leaves
-WAITING FOR DEVICE, the Wokwi tab is the problem, not the dashboard.** Wokwi
-throttles a simulation whose tab is hidden, so the ESP32 stops publishing while
-you watch the dashboard. Keep the Wokwi tab visible (tile the Wokwi and
-dashboard windows side by side, or use two monitors), and run **one**
-simulation at a time. Two simulator windows of this project share one simulated
-chip ID; the firmware now appends a per-boot token to its MQTT client ID so the
-sessions cannot kick each other, but Wokwi still runs only the visible tab at
-full speed.
-
-The browser console prints a `[kf-mqtt]` trail: connect, subscribe request,
-subscribe acknowledgement, topic, payload bytes, JSON parse result and the
-accept/reject decision.
-
-Verified screenshots: `screenshots/dashboard-live-2.1-desktop.png`,
-`screenshots/dashboard-live-2.1-mobile.png`. The 2.0 screenshots are retained
-for historical reference.
-
-### ESP32 HTTP dashboard
-
-The firmware also serves a self-contained responsive dashboard and:
-
-| Endpoint | Purpose |
-|---|---|
-| `GET /` | dashboard page |
-| `GET /api/status` | latest state JSON (null for invalid values) |
-| `GET /api/history` | recent samples (null gaps) |
-| `GET /api/events` | recent events |
-| `GET /api/health` | component health and last-good ages |
-| `POST /api/ack` | mute-only acknowledgment; physical mode requires `X-Koshi-Token` |
-
-Reaching that server from the browser requires Wokwi's **paid Private IoT Gateway** and `http://localhost:9080/`. The Wi-Fi menu in this session confirms only the Public gateway is enabled, so the HTTP dashboard was exercised through the same `/api` builders in firmware, but not reached from the host. MQTT is the verified live path.
-
-## 9. microSD logging
-
-The firmware creates/appends two CSV files on the simulated card. A schema
+The firmware creates/appends two CSV files on the microSD card. A schema
 column lets 2.1 detect and preserve 2.0 files (`*_v20.csv`) instead of mixing
-columns.
+columns. If the card fails, the system keeps running, reports `SD FAULT/ERROR`,
+and prints the same CSV line to Serial. CSV writes run in the network task, not
+the safety loop.
 
 - `sensor_log.csv` every 10 s (29 columns):
   `schema,timestamp,water_level,fused_valid,pot_level,pot_valid,ultrasonic_distance_cm,ultrasonic_level_pct,ultrasonic_valid,rainfall,rain_valid,temperature,humidity,dht_valid,ambient_light_pct,ambient_light_raw,warning_state,barrier_state,startup_interlock,recovery_active,recovery_remaining_s,rapid_rise,sensor_mismatch,sensor_failure,degraded_mode,trusted_sensor,mode,sensor_health,loop_max_us`
@@ -240,71 +386,50 @@ columns.
 Invalid measurements are **empty fields** with `0` in the validity column,
 never a fake zero. Timestamps come from the DS1307 (`YYYY-MM-DD HH:MM:SS`). If
 the RTC is missing or invalid, the firmware uses a clearly labelled
-`T+<seconds>s` uptime timestamp. If the card fails, the system keeps running,
-reports `SD FAULT/ERROR`, and prints the same CSV line to Serial. CSV writes
-run in the network task, not the safety loop. Wokwi's web **SD Card tab is
-upload-only** ("No files yet") and does not browse runtime-written files; the
-continuous `[DATA]` lines, `SD: READY`, and absence of write errors are the
-verified evidence. See `docs/TESTING.md`.
+`T+<seconds>s` uptime timestamp.
 
-## 10. Competition demonstration script
+## 14. Known limitations
 
-1. **Startup safety** — restart with water at ~80 %; the barrier stays CLOSED and the display shows STARTUP CHECK, then DANGER.
-2. **Normal (20 %)** — green LED, `STATUS: NORMAL`, barrier opens only after the 20 s startup/recovery gate.
-3. **Caution (40 %)** — yellow LED, CAUTION, short periodic beep.
-4. **Warning (65 %)** — yellow flashing, WARNING, repeated beeps, barrier stays OPEN.
-5. **Rapid rise** — raise the water input quickly; the RAPID RISE advisory appears after the 30 s window.
-6. **Heavy-rain interlock** — while still in WARNING with rapid rise active, set rainfall to 90 %; the barrier CLOSES even though the warning state did not change. This is the 2.1 fix.
-7. **Danger (80 %)** — red LED, DANGER, barrier CLOSED, fast alarm.
-8. **Critical (95 %)** — red flashing, CRITICAL, critical reset latched.
-9. **Remote ACK restriction** — send `ack remote`; the alarm mutes but the latch and closed barrier remain.
-10. **Local reset** — return to 20 %, press the physical ACK button (or serial `ack`); the 20 s countdown starts and the barrier reopens.
-11. **Sensor failure** — `fault water on` + `fault ultra on`; SENSOR FAILURE, empty invalid fields, fail-safe barrier.
-12. **Wi-Fi loss** — `wifi off`; LCD/LEDs/buzzer/servo/logging continue; the dashboard shows STALE/DISCONNECTED; `wifi on` restores telemetry.
-13. **Dashboard** — show LIVE MQTT, the gap-aware chart, the nine-row health grid and mobile layout. Switch to DEMO only to explain the digital twin; never label demo data as live.
+- The DHT one-wire read still runs in the safety loop and can block ~100 ms.
+  Moving it to its own task is recommended for a production build.
+- Wokwi's **Private IoT Gateway is not enabled**, so the ESP32 HTTP page/API
+  cannot be reached at `localhost:9080` in this session. MQTT is the verified
+  live path.
+- Wokwi's web SD Card tab is upload-only; runtime CSV contents are not
+  browsable. The continuous `[DATA]` serial lines are the evidence.
+- Wokwi's simulated clock can run slower than wall time; the firmware uses a
+  120 s MQTT keepalive and the dashboard a 20 s freshness window.
+- The physical build mode compiled and booted in Wokwi with no credentials,
+  but it has **not** been tested on real hardware.
+- The potentiometers, rain sensor and light sensor are simulated in Wokwi; the
+  dashboard distinguishes SIMULATED from ONLINE.
+- The public MQTT broker and default namespace are for demonstration only.
+  They are not a safety-control channel and provide no authentication.
+- This is not a certified flood-warning or road-safety system.
 
-## 11. Physical hardware requirements
+## 15. Documentation and project files
 
-The existing Arduino Uno boards **cannot** run this prototype as-is: the ESP32 is required for built-in Wi-Fi, dual-core headroom, ADC1 pins, and the Wokwi-compatible pin map. Purchase an **ESP32 DevKit C V4** (or equivalent ESP32-WROOM-32 DevKit) plus the sensors/modules in the table.
-
-Real-world electrical notes:
-
-- ESP32 GPIOs are **3.3 V**. The HC-SR04 ECHO output is 5 V; use the included **1 kΩ / 2 kΩ divider** (node → GPIO27, 2 kΩ to GND) or a level shifter. The simulation models the divider.
-- The DS1307 module is a 5 V I²C device. Its pull-ups can hold SDA/SCL at 5 V. Use a **bidirectional I²C level shifter** (or a 3.3 V-compatible RTC such as DS3231) before connecting to GPIO21/22.
-- Power the servo from a **separate regulated 5 V supply** with a common ground; do not draw servo current from the ESP32's 5 V pin. Add a bulk capacitor (e.g., 470–1000 µF) near the servo.
-- LEDs use 220 Ω series resistors. The button uses the ESP32 internal pull-up; wire the other side to GND. The DHT11 data line needs a **10 kΩ pull-up to 3.3 V**.
-- The physical water-level sensor and rain module outputs vary by model. Measure them with a multimeter and set `WATER_RAW_DRY`, `WATER_RAW_WET`, `RAIN_RAW_DRY`, `RAIN_RAW_WET` and `WATER_INVERTED` in the configuration section. Do not assume the Wokwi potentiometer scale.
-- Use a **relay/MOSFET driver** for any real pump or barrier motor; never drive a motor directly from a GPIO.
-- Protect the enclosure and sensors from water ingress; use a float/sonic sensor rated for the channel, strain relief, and a common ground bus. Add a fuse and reverse-polarity protection on the external supply.
-- For physical MQTT, use TLS (port 8883) with CA verification and a private topic namespace. The public demo broker is not a safety-control channel.
-- Do not treat this prototype as a certified flood warning system.
-
-See `docs/HARDWARE_IMPLEMENTATION.md` for the reusable-parts list and purchase
-list.
-
-## 12. Limitations
-
-- Wokwi's GPIO4 DHT22 emulation fails; the simulation uses GPIO15. Physical mode uses DHT11 on GPIO4.
-- The DHT one-wire read still runs in the safety loop and can block ~100 ms; the 2.1 measured maximum was ~105 ms, average ~0.4 ms. Moving DHT to its own task is recommended for production.
-- Wokwi's **Private IoT Gateway is not enabled**, so the ESP32 HTTP page/API cannot be reached at `localhost:9080` in this session. MQTT is the verified live path.
-- Wokwi's web SD Card tab manages uploaded files only; runtime CSV contents are not browsable, though the writes and Serial fallback execute.
-- Wokwi's simulated clock can run slower than wall time; MQTT keepalive is 120 s for the demo.
-- The physical build mode compiled and booted in Wokwi with no credentials, but it has **not** been tested on real hardware.
-- The potentiometers, rain sensor and light sensor are **simulated** in Wokwi; the dashboard distinguishes SIMULATED from ONLINE.
-- Remote ACK is intentionally restricted to mute/unmute; critical reset is local-only.
-- This is not a certified system.
-
-## 13. Documentation
-
-- [`docs/AUDIT_V2_1.md`](docs/AUDIT_V2_1.md) — 2.1 engineering audit, confirmed bugs and fixes.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — startup state machine, safety loop, FreeRTOS task, data flow, API/CSV schemas.
-- [`docs/WIRING.md`](docs/WIRING.md) — Wokwi and physical wiring, divider, level shifting, power, DHT11/DHT22.
-- [`docs/SENSOR_CALIBRATION.md`](docs/SENSOR_CALIBRATION.md) — ADC/pot mapping, water/rain module calibration, ultrasonic geometry, LDR curve.
-- [`docs/TESTING.md`](docs/TESTING.md) — all 32 scenarios with evidence and limitations.
-- [`docs/HARDWARE_IMPLEMENTATION.md`](docs/HARDWARE_IMPLEMENTATION.md) — BOM, substitutions, build/enclosure/security notes.
-- [`CHANGELOG.md`](CHANGELOG.md) — version 2.1 changes.
-- [`V2_1_RELEASE_REPORT.md`](V2_1_RELEASE_REPORT.md) — release report and test summary.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — startup state machine,
+  safety loop, FreeRTOS task, data flow, API/CSV schemas.
+- [`docs/MQTT.md`](docs/MQTT.md) — topics, payloads, reconnection, namespace
+  and security.
+- [`docs/WIRING.md`](docs/WIRING.md) — Wokwi and physical wiring, divider,
+  level shifting, power, DHT11/DHT22.
+- [`docs/SENSOR_CALIBRATION.md`](docs/SENSOR_CALIBRATION.md) — ADC/pot mapping,
+  water/rain module calibration, ultrasonic geometry, LDR curve.
+- [`docs/TESTING.md`](docs/TESTING.md) — 32 scenarios with evidence and
+  limitations.
+- [`docs/HARDWARE_IMPLEMENTATION.md`](docs/HARDWARE_IMPLEMENTATION.md) — BOM,
+  substitutions, build/enclosure/security notes.
+- [`docs/AUDIT_V2_1.md`](docs/AUDIT_V2_1.md) — 2.1 engineering audit, confirmed
+  bugs and fixes.
+- [`CHANGELOG.md`](CHANGELOG.md) — version history.
+- [`V2_1_RELEASE_REPORT.md`](V2_1_RELEASE_REPORT.md) — release verification
+  summary.
+- [`LICENSE_STATUS.md`](LICENSE_STATUS.md) — no open-source licence is granted.
 
 ---
 
-Built as a demonstration prototype for the Mero Coding Class Robotics & IoT Competition, Nepal. No credentials or personal data are stored in this project.
+Built as a demonstration prototype for the Mero Coding Class Robotics & IoT
+Competition, Nepal. No credentials or personal data are stored in this
+repository.

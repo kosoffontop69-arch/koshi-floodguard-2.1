@@ -297,3 +297,68 @@ netConnects=2 netFails=0 netLastConnect=74ms netMaxConnect=812ms
    `fault sd off`.
 8. Send `wifi off`; observe STALE/DISCONNECTED and local logging; `wifi on`
    restores LIVE.
+
+---
+
+## Post-cleanup verification (2026-12-14)
+
+This pass verifies the 2.1.2 workspace/dashboard cleanup. It does not replace
+the 32-scenario Wokwi evidence above.
+
+### Workspace and static checks
+
+| Check | Result |
+|---|---|
+| Working tree | 33 files, 3.5 MB (excluding `.git`) |
+| `node --check dashboard/app.js` | **PASS** |
+| `python -m json.tool wokwi/diagram.json` | **PASS** |
+| Local Markdown links | **PASS** — 0 broken relative links |
+| Secret scan (private keys, AWS/GitHub tokens) | **PASS** — 0 hits |
+| Personal absolute-path scan | **PASS** — 0 hits |
+
+### Firmware compilation
+
+| Item | Value |
+|---|---|
+| Toolchain | `arduino-cli 1.6.0`, `esp32:esp32` core 4.0.0 |
+| FQBN | `esp32:esp32:esp32` |
+| Build mode | `KOSHI_MODE_WOKWI` (default) |
+| Result | **PASS** |
+| Flash | 1,156,513 bytes (88% of 1,310,720) |
+| Global RAM | 58,556 bytes (17% of 327,680) |
+| Project-code errors/warnings | None after removing the duplicate ISR attribute |
+
+The only remaining compiler notice is the third-party LiquidCrystal I2C
+library's AVR-architecture metadata; the library compiles and runs on ESP32
+and is the same library used by the Wokwi project.
+
+### Wokwi project
+
+- Project `483296757987164161` still resolves and is titled
+  **Koshi FloodGuard 2.1**.
+- The saved 2.1.0 sketch was extracted from the project page and matched the
+  pre-cleanup repository firmware byte-for-byte; the diagram matched
+  semantically.
+- Diagram unchanged: 34 items (20 components + 14 text labels), 51
+  connections.
+- The 2.1.2 cleanup removes unused symbols and fixes the physical-mode event
+  label. Wokwi-mode behaviour is unchanged, so the online project was not
+  re-saved.
+
+### Dashboard (local Chrome, served on `localhost:8099`)
+
+| Check | Result |
+|---|---|
+| DEMO badge, DEMO button active, simulated health rows | **PASS** |
+| NORMAL / DANGER / CRITICAL / SENSOR FAILURE scenarios | **PASS** — correct state, flags and barrier |
+| No false "ALL CLEAR" at DANGER/CRITICAL | **PASS** — shows `DANGER LEVEL` / `CRITICAL RESET` |
+| Local ACK clears the latch, 20 s recovery, barrier reopens | **PASS** |
+| LIVE MQTT on a unique test namespace | **PASS** — `LIVE · WOKWI ESP32`, 57%, WARNING, 0 s age |
+| Exact ACK publish | **PASS** — subscriber received `{"cmd":"ack"}` on the test `/cmd` topic |
+| Publisher stopped -> LIVE STALE | **PASS** — `LIVE STALE · LAST FRAME SHOWN`, 20 s age, explicit stale note |
+| Event list | **PASS** — synthetic live events and LINK event displayed |
+| Mobile layout at 500 px | **PASS** — 2-column metrics, 1-column health, no horizontal overflow |
+| Browser console | **PASS** — only `[kf-mqtt]` info messages; no errors |
+
+The test telemetry used `koshi/floodguard2/cleantest-20261213`, not the
+official `sim2026` namespace.

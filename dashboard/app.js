@@ -97,16 +97,27 @@
   let liveHistory = [];
   let liveLastAt = 0;
   let liveEverSeen = false;
+  const LIVE_HISTORY_LIMIT = 60;   // 2 s frames -> the labelled 2-minute window
 
   let mqttClient = null;
   let mqttConnected = false;
   let mqttTopic = 'koshi/floodguard2/sim2026';
+  let mqttGeneration = 0;          // ignores events from a superseded client
+
+  // Rendering is throttled to 1 Hz and each expensive list/chart is rebuilt
+  // only when its content signature changes. The MQTT message handler still
+  // renders immediately, so live data is never delayed by the timer.
+  const RENDER_INTERVAL_MS = 1000;
+  let lastEventsSig = '';
+  let lastHealthSig = '';
+  let lastChartSig = '';
+  let lastFlagsSig = '';
+  let lastLinkSig = '';
 
   // Link health is deliberately split in two: a healthy browser-to-broker
   // socket says nothing about whether the ESP32 is publishing.
   let brokerLink = 'idle';        // idle | connecting | connected | reconnecting | closed | error
   let subscribedTo = '';          // exact telemetry topic the broker accepted
-  let lastTelemetryAt = 0;
   let lastTelemetrySource = '';
   let lastTelemetryBytes = 0;
   const MQTT_FRESH_MS = 20000;    // 2 s publish interval + Wokwi slowdown margin
@@ -134,11 +145,8 @@
       error: 'ERROR',
       idle: 'DISCONNECTED'
     }[brokerLink] || 'DISCONNECTED';
-    el.brokerState.textContent = brokerText;
-    el.brokerState.className = 'lh-v ' + (brokerLink === 'connected' ? 'ok'
-      : (brokerLink === 'connecting' || brokerLink === 'reconnecting') ? 'warn' : 'bad');
 
-    const age = lastTelemetryAt ? Date.now() - lastTelemetryAt : null;
+    const age = liveLastAt ? Date.now() - liveLastAt : null;
     let device;
     let tone;
     if (age === null) {
@@ -154,26 +162,34 @@
       device = 'DEVICE DISCONNECTED';
       tone = 'bad';
     }
+
+    const lastTelemetryText = liveLastAt
+      ? `${new Date(liveLastAt).toLocaleTimeString()} · ${fmtAge(liveLastAt)} · ${lastTelemetrySource || 'unknown source'} · ${lastTelemetryBytes} B`
+      : '—';
+    const subscribedText = subscribedTo || `${mqttTopic}/telemetry`;
+    const quiet = age === null || age >= MQTT_FRESH_MS;
+    const showingDemo = mode === 'demo' || (mode === 'auto' && !liveEverSeen);
+    const showHint = brokerLink === 'connected' && quiet && !showingDemo;
+    const hintText = showHint
+      ? (age === null
+        ? 'Broker link is up but no ESP32 frame has arrived. Keep the Wokwi tab visible (Wokwi pauses a hidden simulation), run only one simulation, and press Restart in Wokwi if its serial monitor shows "[WIFI] status=0".'
+        : 'Broker link is up but the ESP32 stopped publishing. Wokwi pauses a hidden tab; bring the Wokwi tab to the front, or check its serial monitor for Wi-Fi/MQTT status.')
+      : '';
+
+    const sig = [brokerText, tone, lastTelemetryText, subscribedText, showHint, hintText].join('|');
+    if (sig === lastLinkSig) return;
+    lastLinkSig = sig;
+
+    el.brokerState.textContent = brokerText;
+    el.brokerState.className = 'lh-v ' + (brokerLink === 'connected' ? 'ok'
+      : (brokerLink === 'connecting' || brokerLink === 'reconnecting') ? 'warn' : 'bad');
     el.deviceState.textContent = device;
     el.deviceState.className = 'lh-v ' + tone;
-
-    if (el.lastTelemetry) {
-      el.lastTelemetry.textContent = lastTelemetryAt
-        ? `${new Date(lastTelemetryAt).toLocaleTimeString()} · ${fmtAge(lastTelemetryAt)} · ${lastTelemetrySource || 'unknown source'} · ${lastTelemetryBytes} B`
-        : '—';
-    }
-    if (el.subscribedTopic) {
-      el.subscribedTopic.textContent = subscribedTo || `${mqttTopic}/telemetry`;
-    }
+    if (el.lastTelemetry) el.lastTelemetry.textContent = lastTelemetryText;
+    if (el.subscribedTopic) el.subscribedTopic.textContent = subscribedText;
     if (el.linkHint) {
-      const quiet = age === null || age >= MQTT_FRESH_MS;
-      const showHint = brokerLink === 'connected' && quiet && mode !== 'demo';
       el.linkHint.hidden = !showHint;
-      if (showHint) {
-        el.linkHint.textContent = age === null
-          ? 'Broker link is up but no ESP32 frame has arrived. Keep the Wokwi tab visible (Wokwi pauses a hidden simulation), run only one simulation, and press Restart in Wokwi if its serial monitor shows "[WIFI] status=0".'
-          : 'Broker link is up but the ESP32 stopped publishing. Wokwi pauses a hidden tab; bring the Wokwi tab to the front, or check its serial monitor for Wi-Fi/MQTT status.';
-      }
+      if (showHint) el.linkHint.textContent = hintText;
     }
   }
 
@@ -282,7 +298,10 @@
   }
 
   function syncModeButtons() {
-    el.modeDemo.classList.toggle('active', mode === 'demo');
+    // While the dashboard is waiting in auto mode it is showing the demo
+    // engine, so the DEMO button must be the active one.
+    const showingDemo = mode === 'demo' || (mode === 'auto' && !liveEverSeen);
+    el.modeDemo.classList.toggle('active', showingDemo);
     el.modeLive.classList.toggle('active', mode === 'live');
   }
 
@@ -526,7 +545,10 @@
       rssi: 0,
       sdCard: 'DEMO',
       rtc: 'BROWSER',
-      mqtt: mqttConnected ? 'CONNECTED' : 'DEMO',
+      // A connected browser socket is not device telemetry. Keep the demo
+      // health row explicitly simulated; the link-health block reports the
+      // broker socket separately.
+      mqtt: 'DEMO',
       timestamp: new Date().toLocaleString('en-GB', { hour12: false }),
       uptime: Math.max(0, Math.floor((now - demo.start) / 1000)),
       injectedFault: faultLabel()
@@ -761,18 +783,33 @@
     else if (status.recoveryRemaining > 0) recovery = `Recovery stable: ${status.recoveryRemaining} s / 20 s`;
     el.recoveryLine.textContent = recovery;
 
-    el.qualityFlags.textContent = '';
-    let flags = 0;
-    if (status.startupInterlock) { addFlag('STARTUP INTERLOCK', 'on'); flags++; }
-    if (status.rapidRise) { addFlag('RAPID RISE', 'on'); flags++; }
-    if (status.warningCombination) { addFlag('WARNING COMBO', 'bad'); flags++; }
-    if (status.sensorMismatch) { addFlag('SENSOR CHECK', 'on'); flags++; }
-    if (status.sensorFailure) { addFlag('SENSOR FAILURE', 'bad'); flags++; }
-    if (status.degradedMode) { addFlag('DEGRADED · ' + (status.trustedSensor || 'ONE SENSOR'), 'on'); flags++; }
-    if (status.criticalReset) { addFlag('CRITICAL RESET', 'bad'); flags++; }
-    if (status.alarmMuted) { addFlag('ALARM MUTED', 'on'); flags++; }
-    if (status.dhtValid === false) { addFlag('DHT FAULT', 'bad'); flags++; }
-    if (!flags) addFlag('ALL CLEAR', 'ok');
+    const flags = [];
+    if (status.startupInterlock) flags.push(['STARTUP INTERLOCK', 'on']);
+    if (status.rapidRise) flags.push(['RAPID RISE', 'on']);
+    if (status.warningCombination) flags.push(['WARNING COMBO', 'bad']);
+    if (status.sensorMismatch) flags.push(['SENSOR CHECK', 'on']);
+    if (status.sensorFailure) flags.push(['SENSOR FAILURE', 'bad']);
+    if (status.degradedMode) flags.push(['DEGRADED · ' + (status.trustedSensor || 'ONE SENSOR'), 'on']);
+    if (status.criticalReset) flags.push(['CRITICAL RESET', 'bad']);
+    if (status.alarmMuted) flags.push(['ALARM MUTED', 'on']);
+    if (status.dhtValid === false) flags.push(['DHT FAULT', 'bad']);
+    if (flags.length === 0) {
+      // "ALL CLEAR" is only honest at NORMAL/CAUTION. At WARNING or above,
+      // show the level itself instead of a clean bill of health.
+      if (state === 'NORMAL' || state === 'CAUTION') {
+        flags.push(['ALL CLEAR', 'ok']);
+      } else {
+        flags.push([state.replace('_', ' ') + ' LEVEL',
+          ['DANGER', 'CRITICAL', 'SENSOR_FAILURE'].includes(state) ? 'bad' : 'on']);
+      }
+    }
+
+    const flagSig = flags.map(([text, kind]) => text + ':' + kind).join('|');
+    if (flagSig !== lastFlagsSig) {
+      lastFlagsSig = flagSig;
+      el.qualityFlags.textContent = '';
+      flags.forEach(([text, kind]) => addFlag(text, kind));
+    }
 
     const closed = status.barrier === 'CLOSED';
     el.barrierLabel.textContent = closed ? 'CLOSED' : 'OPEN';
@@ -851,7 +888,18 @@
     updateLinkHealth();
   }
 
+  function eventsSignature(events) {
+    if (!Array.isArray(events) || events.length === 0) return '0';
+    const first = events[0];
+    const last = events[events.length - 1];
+    return [events.length, first.ts, first.type, last.ts, last.type,
+      last.severity, last.desc].join('|');
+  }
+
   function renderEvents(events) {
+    const sig = eventsSignature(events);
+    if (sig === lastEventsSig) return;
+    lastEventsSig = sig;
     el.eventList.textContent = '';
     if (!Array.isArray(events) || events.length === 0) {
       const li = document.createElement('li');
@@ -895,6 +943,11 @@
       ['Wi-Fi', status.wifi || 'UNKNOWN', isDemo ? 'no radio in demo' : 'station link'],
       ['MQTT', status.mqtt || 'UNKNOWN', isDemo ? 'local twin' : 'live telemetry']
     ];
+    const sig = (isDemo ? 'demo' : 'live') + '|' +
+      items.map(([label, value, detail]) => label + ':' + value + ':' + detail).join('|');
+    if (sig === lastHealthSig) return;
+    lastHealthSig = sig;
+
     el.healthGrid.textContent = '';
     items.forEach(([label, value, detail]) => {
       const div = document.createElement('div');
@@ -913,7 +966,17 @@
     });
   }
 
+  function chartSignature(history) {
+    if (!Array.isArray(history) || history.length === 0) return '0';
+    const first = history[0];
+    const last = history[history.length - 1];
+    return [history.length, first.t, last.t, last.w, last.u, last.r].join('|');
+  }
+
   function drawChart(history) {
+    const sig = chartSignature(history);
+    if (sig === lastChartSig) return;
+    lastChartSig = sig;
     // Invalid samples are null: start a new sub-path instead of drawing a
     // false drop to zero. A gap means "no valid measurement".
     const pathFor = (key) => {
@@ -949,8 +1012,11 @@
     el.gaugeFill.style.background = 'linear-gradient(180deg,#2a4f72,#122a40)';
     el.sensorLine.textContent = 'No live telemetry received yet.';
     el.recoveryLine.textContent = '';
-    el.qualityFlags.textContent = '';
-    addFlag('AWAITING MQTT', 'ok');
+    if (lastFlagsSig !== 'AWAITING MQTT:ok') {
+      lastFlagsSig = 'AWAITING MQTT:ok';
+      el.qualityFlags.textContent = '';
+      addFlag('AWAITING MQTT', 'ok');
+    }
     el.barrierLabel.textContent = '—';
     el.barrierLabel.className = 'barrier-state open';
     el.barrierArm.classList.remove('closed');
@@ -988,7 +1054,6 @@
     const first = !liveEverSeen;
     liveStatus = data;
     liveLastAt = Date.now();
-    lastTelemetryAt = liveLastAt;
     lastTelemetrySource = data.source || '';
     liveEverSeen = true;
     mqttLog('telemetry timestamp', data.timestamp || 'missing', 'age 0 s');
@@ -999,7 +1064,7 @@
       ? clamp(num(data.ultrasonicWaterLevel), 0, 100) : null;
     const r = clamp(num(data.rainfall), 0, 100);
     liveHistory.push({ t: Date.now(), w, u, r });
-    if (liveHistory.length > 120) liveHistory.shift();
+    if (liveHistory.length > LIVE_HISTORY_LIMIT) liveHistory.shift();
 
     if (first) {
       liveEvents.push({
@@ -1048,11 +1113,16 @@
     savePrefs();
     const broker = BROKERS[el.brokerSelect.value] || BROKERS.emqx;
 
+    // A generation token makes events from an old client harmless after a
+    // reconnect: without it, the old socket's close event can overwrite the
+    // new connection's state.
+    const generation = ++mqttGeneration;
     if (mqttClient) {
       try { mqttClient.end(true); } catch (err) { /* ignore shutdown errors */ }
       mqttClient = null;
     }
     mqttConnected = false;
+    subscribedTo = '';
     brokerLink = 'connecting';
     updateLinkHealth();
 
@@ -1065,14 +1135,16 @@
 
     setMqttStatus(`connecting to ${broker.label}…`, '');
     mqttLog('connecting', broker.url, 'topic', mqttTopic);
+    let client;
     try {
-      mqttClient = mqtt.connect(broker.url, {
+      client = mqtt.connect(broker.url, {
         clientId: 'koshi-dash-' + Math.random().toString(16).slice(2, 10),
         clean: true,
         connectTimeout: 8000,
         reconnectPeriod: 4000,
         keepalive: 30
       });
+      mqttClient = client;
     } catch (err) {
       brokerLink = 'error';
       setMqttStatus('MQTT error: ' + err.message, 'error');
@@ -1080,33 +1152,37 @@
       return;
     }
 
-    mqttClient.on('connect', () => {
+    client.on('connect', () => {
+      if (generation !== mqttGeneration) return;
       mqttConnected = true;
       brokerLink = 'connected';
       setMqttStatus(`connected · ${broker.label}`, 'connected');
-      mqttLog('browser connected to broker', broker.label, 'client', mqttClient.options.clientId);
+      mqttLog('browser connected to broker', broker.label, 'client', client.options.clientId);
       const wanted = [mqttTopic + '/telemetry', mqttTopic + '/events'];
       mqttLog('subscribe request', wanted);
-      mqttClient.subscribe(wanted, { qos: 0 }, (err, granted) => {
+      client.subscribe(wanted, { qos: 0 }, (err, granted) => {
+        if (generation !== mqttGeneration) return;
         if (err) {
           setMqttStatus('subscribe error: ' + err.message, 'error');
           mqttLog('subscribe FAILED', err.message);
         } else {
           subscribedTo = mqttTopic + '/telemetry';
           mqttLog('subscribe acknowledged', (granted || []).map((g) => `${g.topic} qos=${g.qos}`));
-          mqttStatus_subscribed();
+          showSubscribedStatus();
         }
         updateLinkHealth();
       });
     });
-    mqttClient.on('reconnect', () => {
+    client.on('reconnect', () => {
+      if (generation !== mqttGeneration) return;
       mqttConnected = false;
       brokerLink = 'reconnecting';
       setMqttStatus('reconnecting…', '');
       mqttLog('reconnecting');
       updateLinkHealth();
     });
-    mqttClient.on('close', () => {
+    client.on('close', () => {
+      if (generation !== mqttGeneration) return;
       mqttConnected = false;
       brokerLink = 'closed';
       subscribedTo = '';
@@ -1114,13 +1190,16 @@
       mqttLog('link closed');
       updateLinkHealth();
     });
-    mqttClient.on('error', (err) => {
+    client.on('error', (err) => {
+      if (generation !== mqttGeneration) return;
+      mqttConnected = false;
       brokerLink = 'error';
       setMqttStatus('MQTT error: ' + err.message, 'error');
       mqttLog('error', err.message);
       updateLinkHealth();
     });
-    mqttClient.on('message', (topic, payload) => {
+    client.on('message', (topic, payload) => {
+      if (generation !== mqttGeneration) return;
       const text = payload.toString();
       mqttLog('message', topic, text.length, 'B');
       let data;
@@ -1141,7 +1220,7 @@
     });
   }
 
-  function mqttStatus_subscribed() {
+  function showSubscribedStatus() {
     setMqttStatus(`connected · ${BROKERS[el.brokerSelect.value]?.label || 'MQTT'} · subscribed`, 'connected');
   }
 
@@ -1178,11 +1257,20 @@
       demo.rise = [];
       demo.lastRiseSample = 0;
       demo.recoveryStart = 0;
+      setMqttStatus(mqttConnected ? 'demo active · broker connected'
+        : 'demo active · no broker', mqttConnected ? 'connected' : '');
       renderDemo();
       return;
     }
-    if (liveStatus) renderStatus(liveStatus, liveIsFresh() ? 'live' : 'stale');
-    else renderWaiting();
+    if (liveStatus) {
+      renderStatus(liveStatus, liveIsFresh() ? 'live' : 'stale');
+      if (mqttConnected) showSubscribedStatus();
+      else setMqttStatus('live mode · broker disconnected', 'error');
+      return;
+    }
+    setMqttStatus(mqttConnected ? 'connected · waiting for telemetry'
+      : 'waiting for broker', mqttConnected ? 'connected' : '');
+    renderWaiting();
   }
 
   // -------------------------------------------------------------------------
@@ -1285,7 +1373,10 @@
   demoEvent('BOOT', 'INFO', 'Demo engine ready — all values are simulated.');
   renderDemo();
 
-  setInterval(() => {
+  function renderTick() {
+    // A hidden tab does not need a repaint. MQTT state is still updated by
+    // the message handler; the next visible tick paints the latest frame.
+    if (document.hidden) return;
     const now = Date.now();
     if (mode === 'demo' || (mode === 'auto' && !liveEverSeen)) {
       const status = demoStatus(now);
@@ -1298,7 +1389,12 @@
       renderWaiting();
     }
     updateLinkHealth();
-  }, 500);
+  }
+
+  setInterval(renderTick, RENDER_INTERVAL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) renderTick();
+  });
 
   setTimeout(connectMqtt, 700);
 

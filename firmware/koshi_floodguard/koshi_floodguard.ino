@@ -325,14 +325,6 @@ enum WarningState : uint8_t {
   STATE_SENSOR_FAILURE = 5
 };
 
-enum EventSeverity : uint8_t {
-  SEV_INFO = 0,
-  SEV_WARN = 1,
-  SEV_DANGER = 2,
-  SEV_CRITICAL = 3,
-  SEV_FAULT = 4
-};
-
 struct EventRecord {
   char timestamp[20];
   char type[18];
@@ -426,8 +418,6 @@ bool sdReady = false;
 bool wifiConnected = false;
 bool wifiManualOff = false;
 bool mqttConnected = false;
-bool wifiWasConnected = false;
-bool sdErrorReported = false;
 bool mqttErrorReported = false;
 char timestampText[20] = "T+0s";
 char ipText[16] = "0.0.0.0";
@@ -440,7 +430,6 @@ int wifiRssi = 0;
 // are ever logged.
 uint32_t wifiConnectAttempts = 0;
 uint32_t wifiResetCount = 0;
-uint32_t wifiStateChanges = 0;
 int lastWifiStatusCode = -1;
 uint32_t mqttReconnectCount = 0;
 uint32_t mqttPublishOk = 0;
@@ -457,7 +446,6 @@ bool injectDhtFault = false;
 const char* injectedFaultLabel = "NONE";
 
 // ---- Counters / diagnostics ----
-uint32_t bootMs = 0;
 uint32_t lastFastMs = 0;
 uint32_t lastUltraMs = 0;
 uint32_t lastDhtMs = 0;
@@ -472,7 +460,6 @@ uint32_t lastSdRetryMs = 0;
 uint32_t lastMqttPublishMs = 0;
 uint32_t lastMqttRetryMs = 0;
 uint32_t lastServoStepMs = 0;
-uint32_t lastButtonCheckMs = 0;
 int lastButtonReading = HIGH;
 int stableButtonReading = HIGH;
 uint32_t buttonChangeMs = 0;
@@ -591,11 +578,12 @@ void initializeSD();
 bool tryInitSD();
 void initializeSensors();
 void initializeNetwork();
+void initializeWebServer();
 void createSyncObjects();
 void networkTask(void* parameter);
 
 void serviceSensors(uint32_t now);
-void IRAM_ATTR ultraEchoIsr();
+void ultraEchoIsr();
 void readWaterLevel();
 void serviceUltrasonic(uint32_t now);
 void readRainfall();
@@ -658,16 +646,14 @@ const char* sensorStatusText(bool initialised, bool valid, uint32_t lastGoodMs,
                              uint32_t staleAfterMs, bool simulated);
 void formatAge(char* out, size_t outSize, uint32_t lastGoodMs, bool initialised);
 bool httpAuthorized();
-bool remoteAckAllowed();
 const char* stateShort(WarningState s);
-const char* severityName(EventSeverity s);
 const char* severityForState(WarningState s);
-int stateRank(WarningState s);
 
 void serviceSerialConsole();
 void handleSerialCommand(char* cmd);
 void printHelp();
 void printStatusLine();
+void printMetrics();
 
 // ---- Small helpers ----
 static inline bool reached(uint32_t now, uint32_t last, uint32_t interval) {
@@ -833,7 +819,6 @@ void initializeSD() {
     Serial.println("[SD] card ready");
     addEvent("SD", "INFO", 0, "microSD card ready - CSV logging enabled");
   } else {
-    sdErrorReported = true;
     Serial.println("[SD] init failed - Serial fallback active");
     addEvent("SD", "WARN", 0, "microSD init failed - Serial fallback active");
   }
@@ -1515,7 +1500,6 @@ void serviceButton(uint32_t now) {
       handleAlarmAcknowledgment(false);   // physical button = local authority
     }
   }
-  lastButtonCheckMs = now;
 }
 
 // ============================================================================
@@ -1737,17 +1721,6 @@ const char* stateShort(WarningState s) {
   return stateName(s);
 }
 
-const char* severityName(EventSeverity s) {
-  switch (s) {
-    case SEV_INFO: return "INFO";
-    case SEV_WARN: return "WARN";
-    case SEV_DANGER: return "DANGER";
-    case SEV_CRITICAL: return "CRITICAL";
-    case SEV_FAULT: return "FAULT";
-    default: return "INFO";
-  }
-}
-
 const char* severityForState(WarningState s) {
   switch (s) {
     case STATE_WARNING: return "WARN";
@@ -1756,10 +1729,6 @@ const char* severityForState(WarningState s) {
     case STATE_SENSOR_FAILURE: return "FAULT";
     default: return "INFO";
   }
-}
-
-int stateRank(WarningState s) {
-  return (int)s;
 }
 
 static bool appendSdLine(const char* path, const char* line) {
@@ -1867,7 +1836,7 @@ void writeSensorLog() {
     }
   }
 
-  // 28 columns. Invalid measurements are EMPTY fields plus an explicit
+  // 29 columns. Invalid measurements are EMPTY fields plus an explicit
   // validity column - never a fake zero.
   char line[320];
   snprintf(line, sizeof(line),
@@ -1932,7 +1901,6 @@ void serviceSDRetry(uint32_t now) {
   Serial.println("[SD] retrying card initialisation...");
   if (tryInitSD()) {
     sdReady = true;
-    sdErrorReported = false;
     addEvent("SD", "INFO", fusedLevel, "microSD recovered - CSV logging resumed");
   }
 }
@@ -2129,7 +2097,6 @@ void serviceWiFiNet(uint32_t now) {
   int statusCode = (int)WiFi.status();
   if (statusCode != lastWifiStatusCode) {
     lastWifiStatusCode = statusCode;
-    wifiStateChanges++;
     Serial.print("[WIFI] status=");
     Serial.print(statusCode);
     Serial.println(" (0=idle 1=no_ssid 3=connected 4=connect_failed 5=connection_lost 6=disconnected)");
@@ -2252,8 +2219,9 @@ void publishMqttEvent(const EventRecord& ev) {
   if (!mqtt.connected()) return;
   char payload[320];
   snprintf(payload, sizeof(payload),
-           "{\"source\":\"WOKWI_ESP32\",\"ts\":\"%s\",\"type\":\"%s\",\"severity\":\"%s\",\"water\":%d,\"desc\":\"%s\"}",
-           ev.timestamp, ev.type, ev.severity, ev.water, ev.description);
+           "{\"source\":\"%s\",\"ts\":\"%s\",\"type\":\"%s\",\"severity\":\"%s\",\"water\":%d,\"desc\":\"%s\"}",
+           KOSHI_RUNTIME_SOURCE, ev.timestamp, ev.type, ev.severity, ev.water,
+           ev.description);
   mqtt.publish(MQTT_EVENT_TOPIC, payload);
 }
 
@@ -2628,10 +2596,6 @@ void addCorsHeaders() {
 #endif
 }
 
-bool remoteAckAllowed() {
-  return REMOTE_ACK_ENABLED;
-}
-
 bool httpAuthorized() {
 #if KOSHI_BUILD_MODE == KOSHI_MODE_WOKWI
   return REMOTE_ACK_ENABLED;
@@ -2903,12 +2867,9 @@ void serviceSerialConsole() {
 //  13. SETUP AND LOOP
 // ============================================================================
 
-extern const char DASHBOARD_HTML[] PROGMEM;
-
 void setup() {
   Serial.begin(115200);
   delay(300);
-  bootMs = millis();
 
   Serial.println();
   Serial.println("==========================================================");

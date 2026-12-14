@@ -344,3 +344,13 @@ footer{text-align:center;color:var(--faint);font-size:10px;line-height:1.7;paddi
   .barrier-arm{width:150px}
   .demo-hint{margin-left:0;width:100%}
 }
+
+/* ---------- accessibility / reduced motion ---------- */
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
