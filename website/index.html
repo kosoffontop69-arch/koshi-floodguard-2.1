@@ -599,12 +599,12 @@
           const size = box.getSize(new THREE.Vector3()).length();
           model.position.sub(box.getCenter(new THREE.Vector3()));
           scene.add(model);
-          cam.position.set(size * 0.72, size * 0.55, size * 0.82);
+          cam.position.set(size * 0.52, size * 0.40, size * 0.60);
           cam.lookAt(0, 0, 0);
           const controls = new OrbitControls(cam, renderer.domElement);
           controls.enableDamping = true;
           controls.dampingFactor = 0.08;
-          controls.minDistance = size * 0.45;
+          controls.minDistance = size * 0.35;
           controls.maxDistance = size * 2.2;
           controls.maxPolarAngle = Math.PI * 0.495;
           controls.update();
