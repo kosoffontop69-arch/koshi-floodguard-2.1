@@ -391,6 +391,71 @@
       </div>
     </section>
 
+    <section class="section" id="model">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Physical construction</p>
+          <h2>3D model &amp; physical construction</h2>
+          <p class="section-lede">The whole exhibition build, modelled to scale before anything is cut. Printable parts were authored as watertight solids in real millimetres; the assembled scene is a fully editable Blender file.</p>
+        </div>
+
+        <div id="model-viewer" class="model-viewer" data-glb="assets/hydroalert-3d.glb">
+          <button class="btn btn-primary model-load" type="button">Load the 3D model</button>
+        </div>
+        <p class="model-hint">Drag to orbit · scroll to zoom · 10 MB, loads on request</p>
+
+        <div class="gallery">
+          <figure class="shot">
+            <img src="assets/model-isometric.png" alt="Isometric render of the HydroAlert exhibition model" loading="lazy">
+            <figcaption><strong>Isometric.</strong> 600 × 400 mm base, river channel, fixed road bridge and the single servo barrier.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/model-front.png" alt="Front elevation of the model" loading="lazy">
+            <figcaption><strong>Front.</strong> The control panel leans back 6° so judges can read it from the table edge.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/model-electronics.png" alt="Electronics close-up: Arduino, LCD, LEDs and buzzer" loading="lazy">
+            <figcaption><strong>Electronics.</strong> Arduino Uno, 16×2 I²C LCD, green/yellow/red status LEDs and the buzzer.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/model-sensors.png" alt="River sensors: water probe and ultrasonic sensor" loading="lazy">
+            <figcaption><strong>River sensors.</strong> The water probe sits in the channel; the HC-SR04 looks straight down at it.</figcaption>
+          </figure>
+        </div>
+
+        <div class="dim-grid">
+          <div><span>Base</span><strong>600 × 400 mm</strong></div>
+          <div><span>Overall height</span><strong>354 mm</strong></div>
+          <div><span>River channel</span><strong>140 × 330 mm</strong></div>
+          <div><span>Barrier clearance</span><strong>29 mm</strong></div>
+        </div>
+
+        <div class="build-grid model-build">
+          <div>
+            <h3 class="subhead">How it is built</h3>
+            <ul class="check-list spaced">
+              <li>12&nbsp;mm plywood base under a 40&nbsp;mm foam deck; the four deck fields form the river walls.</li>
+              <li>A removable 2&nbsp;mm acrylic tray holds the water — the deck is never relied on as waterproof.</li>
+              <li>One SG90 swing barrier: <code>OPEN 0°</code>, <code>CLOSED 90°</code>, exactly as the firmware writes it.</li>
+              <li>Sensor and servo leads run along the rear bank and through a groove under the road, so nothing crosses the asphalt.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="subhead">What was verified</h3>
+            <ul class="check-list spaced">
+              <li>All 10 STL files export watertight with zero non-manifold edges.</li>
+              <li>A raycast from the ultrasonic sensor reaches the water first — 52&nbsp;mm, nothing in the path.</li>
+              <li>The barrier arm clears the road by 29&nbsp;mm at every angle.</li>
+              <li>Nothing has been physically printed or test-fitted yet; tolerances are nominal.</li>
+            </ul>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="https://github.com/kosoffontop69-arch/the-hydroalert/tree/main/3d-design" target="_blank" rel="noopener">Model files &amp; build docs</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="section section-alt" id="source">
       <div class="wrap source-wrap">
         <div>
@@ -492,6 +557,73 @@
       setInterval(render, 250);
       render();
     })();
+  </script>
+
+  <script type="importmap">
+  {"imports":{
+    "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+  }}
+  </script>
+  <script type="module">
+  (function () {
+    const host = document.getElementById('model-viewer');
+    if (!host) return;
+    const btn = host.querySelector('.model-load');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'Loading…';
+      try {
+        const THREE = await import('three');
+        const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+        const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+        btn.remove();
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x07151f);
+        const cam = new THREE.PerspectiveCamera(40, host.clientWidth / host.clientHeight, 0.01, 30);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(host.clientWidth, host.clientHeight);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        host.appendChild(renderer.domElement);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x1d3648, 2.4));
+        const key = new THREE.DirectionalLight(0xffffff, 2.1);
+        key.position.set(1.1, 1.6, 0.9);
+        scene.add(key);
+        const rim = new THREE.DirectionalLight(0x9fe8ff, 0.9);
+        rim.position.set(-1.0, 0.6, -1.2);
+        scene.add(rim);
+        new GLTFLoader().load(host.dataset.glb, (gltf) => {
+          const model = gltf.scene;
+          const box = new THREE.Box3().setFromObject(model);
+          const size = box.getSize(new THREE.Vector3()).length();
+          model.position.sub(box.getCenter(new THREE.Vector3()));
+          scene.add(model);
+          cam.position.set(size * 0.72, size * 0.55, size * 0.82);
+          cam.lookAt(0, 0, 0);
+          const controls = new OrbitControls(cam, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.minDistance = size * 0.45;
+          controls.maxDistance = size * 2.2;
+          controls.maxPolarAngle = Math.PI * 0.495;
+          controls.update();
+          (function tick() {
+            requestAnimationFrame(tick);
+            controls.update();
+            renderer.render(scene, cam);
+          })();
+          window.addEventListener('resize', () => {
+            cam.aspect = host.clientWidth / host.clientHeight;
+            cam.updateProjectionMatrix();
+            renderer.setSize(host.clientWidth, host.clientHeight);
+          });
+        }, undefined, () => { host.textContent = 'The model could not be loaded.'; });
+      } catch (err) {
+        host.textContent = 'The 3D viewer could not start.';
+      }
+    });
+  })();
   </script>
 </body>
 </html>
