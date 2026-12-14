@@ -601,7 +601,7 @@
           const size = box.getSize(new THREE.Vector3()).length();
           model.position.sub(box.getCenter(new THREE.Vector3()));
           scene.add(model);
-          cam.position.set(size * 0.52, size * 0.40, size * 0.60);
+          cam.position.set(size * 0.64, size * 0.47, size * 0.74);
           cam.lookAt(0, 0, 0);
           const controls = new OrbitControls(cam, renderer.domElement);
           controls.enableDamping = true;

@@ -24,8 +24,8 @@ services after correction.
 | Rendering | master model | 12 PNG renders 1600×1100 | **MATCH** — all regenerated from corrected master |
 | Demonstration MP4 | optional | file exists/plays | **NOT PRODUCED** — no saved animation actions; not claimed |
 | Physical build | CAD | printed/fitted/leak-tested/calibrated | **NOT VERIFIED** — all checklist items unchecked; CAD-derived constants only |
-| GitHub | `kosoffontop69-arch/the-hydroalert` | pushed commit | **UPDATED** — see git log after `f1a11ff`; Vercel deploy verified separately below |
-| Vercel | `https://koshi-floodguard.vercel.app` | serves corrected website + GLB | See deployment verification added after push |
+| GitHub | `kosoffontop69-arch/the-hydroalert` | pushed commit | **UPDATED** — `1fb1025` pushed to `main` (+ follow-up viewer-framing commit); raw files return 200 for audit, report, checklist, Sculta source, STL, `.blend` and GLB |
+| Vercel | `https://koshi-floodguard.vercel.app` | serves corrected website + GLB | **LIVE** — production HTML shows 374 mm, 26.1/26.8 mm, 54.4 mm, 11 STLs, `EMPTY_GAP_MM`; `assets/hydroalert-3d.glb` 200 with Content-Length 10,994,976; desktop canvas 1158×723 loaded; mobile 390 px viewport scrollWidth 390 (no horizontal overflow), canvas 724×542 loaded |
 
 ## Unresolved / pending items
 
