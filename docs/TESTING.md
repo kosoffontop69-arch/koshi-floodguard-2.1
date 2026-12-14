@@ -337,10 +337,11 @@ and is the same library used by the Wokwi project.
 - Project `483296757987164161` still resolves and is titled
   **Koshi FloodGuard 2.1**.
 - The saved 2.1.0 sketch was extracted from the project page and matched the
-  pre-cleanup repository firmware byte-for-byte; the diagram matched
-  semantically.
-- Diagram unchanged: 34 items (20 components + 14 text labels), 51
-  connections.
+  pre-cleanup repository firmware byte-for-byte.
+- The repository diagram is unchanged from the verified 2.1.0 circuit; the
+  saved project reports the same 34 items (20 components + 14 text labels)
+  and 51 connections. The prior release record contains the matching
+  canonical diagram hash.
 - The 2.1.2 cleanup removes unused symbols and fixes the physical-mode event
   label. Wokwi-mode behaviour is unchanged, so the online project was not
   re-saved.
