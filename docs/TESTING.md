@@ -108,7 +108,8 @@ visible on hardware and in an owned Wokwi copy.
 
 | Check | Result |
 |---|---|
-| `sketch.ino` compiles for Arduino Uno in Wokwi | Verified — the simulation started and Serial output streamed |
+| `sketch.ino` compiles for Arduino Uno | Verified with `arduino-cli 1.6.0` (`arduino:avr:uno`): 10,078 bytes flash (31 %), 612 bytes RAM (29 %) |
+| Wokwi simulation runs the Arduino Uno implementation | Verified — the simulation started and Serial output streamed |
 | LCD text fits 16 columns | Verified by code inspection (`printLine` pads/truncates) |
 | Calibration spans protected against divide-by-zero | Verified (`static_assert` on both ranges) |
 | No ESP32 / Wi-Fi / MQTT references in firmware | Verified by source search |

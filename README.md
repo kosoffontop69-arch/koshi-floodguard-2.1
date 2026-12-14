@@ -156,8 +156,11 @@ the-hydroalert/
 └── screenshots/            # the same images, for repository browsing
 ```
 
-The Wokwi project uses an identical copy of `sketch.ino`. The website is a
-static showcase with no backend, database or paid service.
+The Wokwi project contains the same Arduino Uno implementation. The local
+`sketch.ino` is canonical and adds two compile-time calibration guards plus a
+600 ms startup-message hold; see [`docs/TESTING.md`](docs/TESTING.md) for the
+project-ownership note. The website is a static showcase with no backend,
+database or paid service.
 
 ## 8. Testing
 
