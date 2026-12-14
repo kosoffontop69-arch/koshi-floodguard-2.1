@@ -16,7 +16,7 @@ road. A photoresistor switches the streetlights on when it gets dark.
 | **Project website** | https://koshi-floodguard.vercel.app |
 | **Source code** | https://github.com/kosoffontop69-arch/the-hydroalert |
 | **Download ZIP** | https://github.com/kosoffontop69-arch/the-hydroalert/archive/refs/heads/main.zip |
-| **Wokwi simulation** | https://wokwi.com/projects/483382377614205953 |
+| **Wokwi simulation** | https://wokwi.com/projects/483388908063301633 |
 
 ---
 
@@ -43,7 +43,7 @@ database, RTC or SD card in this version.
 
 ### Wokwi (no hardware needed)
 
-1. Open https://wokwi.com/projects/483382377614205953.
+1. Open https://wokwi.com/projects/483388908063301633.
 2. Press **Start the simulation**.
 3. Move the **WATER LEVEL** potentiometer and the **HC-SR04** distance slider.
 4. Watch the LCD, LEDs, servo, buzzer and Serial Monitor.
@@ -156,11 +156,11 @@ the-hydroalert/
 └── screenshots/            # the same images, for repository browsing
 ```
 
-The Wokwi project contains the same Arduino Uno implementation. The local
-`sketch.ino` is canonical and adds two compile-time calibration guards plus a
-600 ms startup-message hold; see [`docs/TESTING.md`](docs/TESTING.md) for the
-project-ownership note. The website is a static showcase with no backend,
-database or paid service.
+The Wokwi project is the owned copy **THE HYDROALERT**. It contains the same
+Arduino Uno implementation. The local `sketch.ino` is canonical and adds two
+compile-time calibration guards plus a 600 ms startup-message hold; those two
+changes are not present in the Wokwi copy. The website is a static showcase
+with no backend, database or paid service.
 
 ## 8. Testing
 

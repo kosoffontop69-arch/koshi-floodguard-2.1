@@ -1,8 +1,10 @@
 # Testing — THE HYDROALERT 1.0
 
-All tests below were run in the Wokwi simulation
-(https://wokwi.com/projects/483382377614205953), which is the only environment
-that has been exercised. The physical prototype has **not** been assembled.
+All tests below were run in the Wokwi Arduino Uno simulation
+(https://wokwi.com/projects/483388908063301633), which is the only environment
+that has been exercised. The simulation was copied from the public reference
+project; the circuit, sketch and libraries are unchanged, and the copy's
+simulation was started and verified after the copy was saved.
 
 The Wokwi project pauses the simulation while a part-edit popup is open. Where
 that happened, the simulation was resumed before the observation was recorded.
@@ -118,11 +120,11 @@ visible on hardware and in an owned Wokwi copy.
 
 ## Environment limitations
 
-- The Wokwi project `483382377614205953` is owned by a different Wokwi user.
-  It was run and observed, but it cannot be renamed or saved in place. The
-  public project already contains the HydroAlert Arduino Uno circuit and
-  firmware. The local `sketch.ino` is the canonical copy and adds the
-  calibration guards and the 600 ms startup hold.
+- The owned Wokwi copy **THE HYDROALERT** (`483388908063301633`) was created
+  from the public reference project. Its circuit, sketch and libraries are
+  unchanged. The local `sketch.ino` is the canonical copy and adds the two
+  calibration guards and the 600 ms startup hold; those changes are not in the
+  Wokwi copy because the copied source was intentionally left untouched.
 - Audible output was not captured as audio; the buzzer was verified through
   Wokwi's on-screen tone indicator.
 - The physical circuit has not been built or tested.
