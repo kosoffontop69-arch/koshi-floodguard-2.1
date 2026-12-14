@@ -153,6 +153,11 @@ the-hydroalert/
 │   ├── COMPONENTS.md
 │   ├── HOW_IT_WORKS.md
 │   └── TESTING.md
+├── 3d-design/              # physical construction model (see its own README)
+│   ├── THE_HYDROALERT.blend
+│   ├── exports/            # full GLB + 10 watertight STLs
+│   ├── renders/            # 12 presentation renders
+│   └── docs/               # dimensions, assembly, printing, BOM, placement
 └── screenshots/            # the same images, for repository browsing
 ```
 

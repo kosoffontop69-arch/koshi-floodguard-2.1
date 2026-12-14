@@ -13,6 +13,11 @@ desktop.ini
 .vscode/
 .pio/
 build/
+# the 3D model's parametric sources live under 3d-design/build and must be tracked
+!3d-design/build/
+!3d-design/build/**
+__pycache__/
+*.blend1
 
 # Logs, temporary files and release archives
 *.log
